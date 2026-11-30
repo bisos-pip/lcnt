@@ -875,7 +875,9 @@ class latexSrcToDispositionUpdate(cs.Cmnd):
                 if frameName ==  'defaultParams':
                     pass
                 else:
-                    audioAbsFilePath = os.path.abspath(format("./audio" + "/" + frameName + '.wav'))
+                    # audio/<label>.mp3 is what plays (audioProc.spcs: a link to rec- or tts-), with
+                    # audio/<label>.length beside it as a file parameter. Was <label>.wav (mmUniteAudio.sh).
+                    audioAbsFilePath = os.path.abspath(format("./audio" + "/" + frameName + '.mp3'))
                     dispositionParamSet().pyCmnd(
                         dispositionBase=dispositionBase,
                         dispositionParBase=frameName,

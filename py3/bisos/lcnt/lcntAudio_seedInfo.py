@@ -1,12 +1,13 @@
 # -*- coding: utf-8 -*-
 """ #+begin_org
 * ~[Summary]~ :: The library of an LCNT document's audio/ directory (audioProc.spcs, seed lcntAudio-seed.cs):
-the frames and their narration (pnote), text-to-speech into tts-<label>.*, recordings as rec-<label>.*, and
-the selection of what plays as relative symlinks <label>.mp3 and <label>.length. No side effects at import.
+the frames of the deck and their narration (pnote), text-to-speech into tts-<label>.*, recordings as
+rec-<label>.*, and the selection of what plays as relative symlinks <label>.mp3 and <label>.length.
+No side effects at import.
 #+end_org """
 
 if 'csInfo' not in globals(): import typing ; csInfo: typing.Dict[str, typing.Any] = { 'moduleName': ['loadAs'], }
-csInfo['version'] = '202611170001'
+csInfo['version'] = '202611300001'
 csInfo['status']  = 'inDev'
 
 import dataclasses
@@ -29,20 +30,36 @@ from bisos.lcnt import lcntTtsInfo
 #   - A frame's full narration is its pnote. Reveal plays audio/<label>.mp3 (frameaudio -> data-audio-src);
 #     the player stays as it is.
 #   - Two sources per frame side by side: tts-<label>.{mp3,length,textHash} (written by ttsGenerate, always)
-#     and rec-<label>.{wav,mp3,length,textHash} (the author's recording). What plays is a relative symlink
+#     and rec-<label>.{mp3,length,textHash} (the author's recording). What plays is a relative symlink
 #     <label>.mp3 -> <source>-<label>.mp3, with <label>.length beside it. Switching is relinking.
 #   - <source>-<label>.textHash: the first word is the hash of the narration the audio was made from, so a
 #     recording older than its narration is reported stale. The tts line also names voice, engine and the
 #     spoken text, and ttsGenerate redoes a frame when any of these change.
-#   - .length is in milliseconds, one value with no newline (as mmUniteAudio.sh and impressive read it).
+#
+# Changed with the user, 2026-11-30 (aiActivity_EmacsConf26 AI-WorkPlan.org 4.3), replacing mmUniteAudio.sh:
+#   - The frames are the deck's: disposition.gened/slideN/value (written from the Beamer .snm by
+#     beamerExternalExtensions.py), in order, each label once. The narration comes from the source's pnote,
+#     by label. No disposition.gened: stop (lcntProc.sh -i beamerDerivedFullBuild makes it).
+#   - No .wav. The original recording is rec-<label>.mp3, exported once from Audacity (192 kbps CBR,
+#     48 kHz, mono). A rec-<label>.textHash line is "<narrationHash> mp3-<audioHash>": a new or replaced
+#     recording (another audio hash) is marked current when finalized; otherwise the line is kept.
+#   - .length is a file parameter (a directory with value and _tree_, as fileParamManage.py writes it and
+#     beamerExternalExtensions.py reads it for impressive): milliseconds.
+#   - git keeps rec-<label>.mp3, rec-<label>.textHash and the <label>.mp3 links (the record of what plays);
+#     the cleans never remove a <label>.mp3 link.
+#   - <label>.narr and narrations.txt: the readable narration, for a tele-prompter.
 #
 
 sources = ("rec", "tts")
 spcsName = "audioProc.spcs"
 seedName = "lcntAudio-seed.cs"
 lexiconName = "ttsLexicon"
+narrationsName = "narrations.txt"
+dispositionDirName = "disposition.gened"
 wordsPerMinute = 140          # for estimates only, before any audio exists
 sentenceSilence = "0.3"       # seconds after each sentence (piper)
+recFormat = {"sample_rate": "48000", "channels": 1, "bit_rate": 192000}   # what a recording is exported as
+placeholderMaxMs = 1100       # mmUniteAudio.sh's frameNamesPrepare wrote 1 s of silence per frame
 
 
 @dataclasses.dataclass
@@ -104,7 +121,7 @@ def curBuildDocSrc(docDir: pathlib.Path) -> typing.Optional[str]:
 
 
 #
-# The frames and their narration
+# The narration in the source
 #
 
 _inputRe = re.compile(r"\\input\{([^}]+)\}")
@@ -163,8 +180,8 @@ class Frame:
 
 
 def framesOf(src: pathlib.Path) -> typing.List[Frame]:
-    """ Every labelled frame in document order (each label once), with the text of the pnotes that follow it
-    up to the next frame. A frame appears twice in the source (htmlonly and verblatex); its pnote is in one. """
+    """ Every labelled frame of the source in order (each label once), with the text of the pnotes that follow
+    it up to the next frame. A frame appears twice in the source (htmlonly and verblatex); its pnote is in one. """
     text = sourceExpanded(src)
     frames: typing.Dict[str, typing.List[str]] = {}
     current = None
@@ -195,6 +212,48 @@ def spoken(tex: str) -> str:
     t = t.replace("{", "").replace("}", "")
     paragraphs = [" ".join(p.split()) for p in re.split(r"\n\s*\n", t)]
     return "\n".join(p for p in paragraphs if p)
+
+
+#
+# The frames of the deck: disposition.gened, with the narration by label
+#
+
+def deckLabels(docDir: pathlib.Path) -> typing.List[str]:
+    """ The labels of disposition.gened/slideN/value in page order, each once, without defaultParams (a page
+    with no label). Raises ValueError when there is no disposition.gened. """
+    base = docDir / dispositionDirName
+    slides = []
+    if base.is_dir():
+        for each in base.iterdir():
+            match = re.fullmatch(r"slide(\d+)", each.name)
+            if match:
+                slides.append((int(match.group(1)), each))
+    if not slides:
+        raise ValueError(f"no frames in {base}: run lcntProc.sh -i beamerDerivedFullBuild in {docDir}")
+    labels: typing.List[str] = []
+    for _, slide in sorted(slides):
+        try:
+            label = (slide / "value").read_text().strip()
+        except OSError:
+            continue
+        if label and label != "defaultParams" and label not in labels:
+            labels.append(label)
+    return labels
+
+
+@dataclasses.dataclass
+class Deck:
+    frames: typing.List[Frame]          # the deck's frames in order; narration "" where the source has none
+    hidden: typing.List[str]            # labels of the source that are not in the deck
+
+
+def deckOf(p: AudioParams) -> Deck:
+    """ The hybrid: frames and order from disposition.gened, narration from the source by label. """
+    sourceFrames = framesOf(p.docSrc)
+    narrations = {frame.label: frame.narration for frame in sourceFrames}
+    labels = deckLabels(p.docDir)
+    return Deck(frames=[Frame(label, narrations.get(label, "")) for label in labels],
+                hidden=[frame.label for frame in sourceFrames if frame.label not in labels])
 
 
 #
@@ -240,10 +299,22 @@ def readWords(p: pathlib.Path) -> typing.List[str]:
 
 
 def lengthMs(p: pathlib.Path) -> typing.Optional[int]:
+    """ A .length: the file parameter (p/value), or a plain file as audioProc.spcs wrote it before 4.3. """
+    target = p / "value" if p.is_dir() else p
     try:
-        return int(p.read_text().split()[0])
+        return int(target.read_text().split()[0])
     except (OSError, ValueError, IndexError):
         return None
+
+
+def writeLength(p: pathlib.Path, ms: int) -> None:
+    """ p as a file parameter holding ms: p/value and p/_tree_ (leaf), as fileParamManage.py writes them. """
+    if p.is_symlink() or p.is_file():
+        p.unlink()
+    p.mkdir(exist_ok=True)
+    writeText(p / "value", f"{ms}\n")
+    if not (p / "_tree_").is_file():
+        writeText(p / "_tree_", "leaf\n")
 
 
 def probeMs(audio: pathlib.Path) -> typing.Optional[int]:
@@ -255,6 +326,40 @@ def probeMs(audio: pathlib.Path) -> typing.Optional[int]:
         return round(float(json.loads(run.stdout)["format"]["duration"]) * 1000)
     except (ValueError, KeyError, TypeError):
         return None
+
+
+def formatProblems(audio: pathlib.Path) -> typing.List[str]:
+    """ How a recording differs from recFormat (192 kbps CBR, 48 kHz, mono); [] when it does not. """
+    run = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries",
+         "stream=codec_name,sample_rate,channels,bit_rate", "-of", "json", str(audio)],
+        capture_output=True, text=True, check=False)
+    try:
+        stream = json.loads(run.stdout)["streams"][0]
+    except (ValueError, KeyError, IndexError, TypeError):
+        return ["not readable by ffprobe"]
+    problems = []
+    if stream.get("codec_name") != "mp3":
+        problems.append(f"codec {stream.get('codec_name')}")
+    if stream.get("sample_rate") != recFormat["sample_rate"]:
+        problems.append(f"{stream.get('sample_rate')} Hz")
+    if stream.get("channels") != recFormat["channels"]:
+        problems.append(f"{stream.get('channels')} channels")
+    try:
+        kbps = round(int(stream.get("bit_rate")) / 1000)
+    except (TypeError, ValueError):
+        kbps = None
+    if kbps != recFormat["bit_rate"] // 1000:
+        problems.append(f"{kbps} kbps")
+    return problems
+
+
+def fileHash(p: pathlib.Path) -> str:
+    digest = hashlib.sha256()
+    with p.open("rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()[:16]
 
 
 def writeText(p: pathlib.Path, text: str) -> None:
@@ -270,17 +375,21 @@ def ttsKey(frame: Frame, spokenText: str, voice: str) -> str:
     return f"{frame.narrationHash} {voice} piper-{lcntTtsInfo.piperVersion} spoken-{spokenHash}"
 
 
-def mp3FromWav(wav: pathlib.Path, mp3: pathlib.Path) -> typing.Optional[str]:
+def mp3FromAudio(audio: pathlib.Path, mp3: pathlib.Path, args: typing.List[str]) -> typing.Optional[str]:
     """ None, or why not. Written beside, then moved into place. """
     tmp = mp3.with_name(f".{mp3.stem}.tmp.mp3")
     run = subprocess.run(
-        ["ffmpeg", "-loglevel", "error", "-y", "-i", str(wav), "-codec:a", "libmp3lame", "-qscale:a", "4", str(tmp)],
+        ["ffmpeg", "-loglevel", "error", "-y", "-i", str(audio), "-codec:a", "libmp3lame", *args, str(tmp)],
         capture_output=True, text=True, check=False)
     if run.returncode != 0:
         tmp.unlink(missing_ok=True)
         return f"ffmpeg: {run.stderr.strip()}"
     os.replace(tmp, mp3)
     return None
+
+
+ttsMp3Args = ["-qscale:a", "4"]
+recMp3Args = ["-b:a", "192k", "-ar", "48000", "-ac", "1"]     # recFormat, for recImport
 
 
 def ttsGenerateOne(audioDir: pathlib.Path, frame: Frame, voice: str,
@@ -294,8 +403,14 @@ def ttsGenerateOne(audioDir: pathlib.Path, frame: Frame, voice: str,
     mp3 = path(audioDir, "tts", frame.label, "mp3")
     length = path(audioDir, "tts", frame.label, "length")
     hashFile = path(audioDir, "tts", frame.label, "textHash")
-    if mp3.is_file() and length.is_file() and " ".join(readWords(hashFile)) == key:
-        return "unchanged", None
+    if mp3.is_file() and " ".join(readWords(hashFile)) == key:
+        ms = lengthMs(length)
+        if ms is not None and length.is_dir():
+            return "unchanged", None
+        ms = ms if ms is not None else probeMs(mp3)
+        if ms is not None:
+            writeLength(length, ms)
+            return "unchanged", ".length as a file parameter"
     if not lcntTtsInfo.piperPresent():
         return "failed", f"{lcntTtsInfo.piperBin} missing: run piperTts-sbom.pcs -i sbom_fullUpdate"
     voiceSpec = lcntTtsInfo.voiceNamed(voice)
@@ -309,37 +424,78 @@ def ttsGenerateOne(audioDir: pathlib.Path, frame: Frame, voice: str,
             input=spokenText, capture_output=True, text=True, check=False)
         if run.returncode != 0 or not wav.is_file():
             return "failed", f"piper: {run.stderr.strip()[-300:]}"
-        reason = mp3FromWav(wav, mp3)
+        reason = mp3FromAudio(wav, mp3, ttsMp3Args)
         if reason:
             return "failed", reason
     ms = probeMs(mp3)
     if ms is None:
         return "failed", f"no duration for {mp3.name}"
-    writeText(length, str(ms))
+    writeLength(length, ms)
     writeText(hashFile, key + "\n")
     return "generated", f"{ms / 1000:.1f}s"
 
 
 def recFinalizeOne(audioDir: pathlib.Path, frame: Frame) -> typing.Tuple[str, typing.Optional[str]]:
-    """ rec-<label>.wav (if newer) into .mp3, then .length, and .textHash as the narration now. """
-    wav = path(audioDir, "rec", frame.label, "wav")
+    """ ("recorded" | "current" | "skipped" | "failed", detail) for rec-<label>.mp3, the original. Its .length
+    is made when missing or older. Its .textHash is "<narrationHash> mp3-<audioHash>": a recording with
+    another audio hash (new, or replaced) is marked as made from the narration as it is now ("recorded");
+    an unchanged one keeps its line, so a later narration change shows it stale. """
     mp3 = path(audioDir, "rec", frame.label, "mp3")
-    if wav.is_file() and (not mp3.is_file() or wav.stat().st_mtime > mp3.stat().st_mtime):
-        reason = mp3FromWav(wav, mp3)
-        if reason:
-            return "failed", reason
-    elif not mp3.is_file():
+    if not mp3.is_file():
         return "skipped", "no recording"
-    ms = probeMs(mp3)
-    if ms is None:
-        return "failed", f"no duration for {mp3.name}"
-    writeText(path(audioDir, "rec", frame.label, "length"), str(ms))
-    writeText(path(audioDir, "rec", frame.label, "textHash"), frame.narrationHash + "\n")
-    return "finalized", f"{ms / 1000:.1f}s"
+    length = path(audioDir, "rec", frame.label, "length")
+    value = length / "value"
+    if not value.is_file() or value.stat().st_mtime < mp3.stat().st_mtime:
+        ms = probeMs(mp3)
+        if ms is None:
+            return "failed", f"no duration for {mp3.name}"
+        writeLength(length, ms)
+    ms = lengthMs(length) or 0
+    hashFile = path(audioDir, "rec", frame.label, "textHash")
+    words = readWords(hashFile)
+    audioHash = f"mp3-{fileHash(mp3)}"
+    problems = formatProblems(mp3)
+    note = f"{ms / 1000:.1f}s" + (f" (format: {', '.join(problems)})" if problems else "")
+    if len(words) >= 2 and words[1] == audioHash:
+        return "current", note + (" stale" if words[0] != frame.narrationHash else "")
+    writeText(hashFile, f"{frame.narrationHash} {audioHash}\n")
+    return "recorded", note
+
+
+def isPlaceholder(wav: pathlib.Path) -> bool:
+    """ The 1 s of silence mmUniteAudio.sh's frameNamesPrepare put in place of a recording. """
+    if wav.stat().st_size == 0:
+        return True
+    ms = probeMs(wav)
+    return ms is not None and ms <= placeholderMaxMs
+
+
+def recImportOne(audioDir: pathlib.Path, frame: Frame) -> typing.Tuple[str, typing.Optional[str]]:
+    """ mmUniteAudio.sh's <label>.wav into rec-<label>.mp3 (recFormat), its .length and .textHash (taken as
+    made from the narration as it is now); the derived <label>.mp3 and <label>.length (real files of the old
+    model) are removed so the links can take their place. The wav is left. """
+    wav = path(audioDir, None, frame.label, "wav")
+    if not wav.is_file():
+        return "skipped", "no wav"
+    if isPlaceholder(wav):
+        return "skipped", "silence placeholder"
+    mp3 = path(audioDir, "rec", frame.label, "mp3")
+    if mp3.is_file():
+        return "skipped", f"{mp3.name} exists"
+    reason = mp3FromAudio(wav, mp3, recMp3Args)
+    if reason:
+        return "failed", reason
+    for ext in ("mp3", "length"):
+        old = path(audioDir, None, frame.label, ext)
+        if old.exists() and not old.is_symlink():
+            remove(old)
+    state, detail = recFinalizeOne(audioDir, frame)
+    return ("imported", detail) if state != "failed" else (state, detail)
 
 
 def has(audioDir: pathlib.Path, source: str, label: str) -> bool:
-    return path(audioDir, source, label, "mp3").is_file() and path(audioDir, source, label, "length").is_file()
+    return (path(audioDir, source, label, "mp3").is_file()
+            and lengthMs(path(audioDir, source, label, "length")) is not None)
 
 
 def isStale(audioDir: pathlib.Path, source: str, frame: Frame) -> bool:
@@ -347,18 +503,26 @@ def isStale(audioDir: pathlib.Path, source: str, frame: Frame) -> bool:
     return bool(words) and words[0] != frame.narrationHash
 
 
+def linkedSource(audioDir: pathlib.Path, label: str) -> typing.Optional[str]:
+    """ The source <label>.mp3 links to by name, whether its target exists or not. """
+    played = path(audioDir, None, label, "mp3")
+    if not played.is_symlink():
+        return None
+    target = os.readlink(played)
+    for source in sources:
+        if target == f"{source}-{label}.mp3":
+            return source
+    return None
+
+
 def playing(audioDir: pathlib.Path, label: str) -> str:
     """ What <label>.mp3 is: a source name, "none", "dangling", "file" (not a link: left alone) or "other". """
     played = path(audioDir, None, label, "mp3")
     if not played.is_symlink():
         return "file" if played.exists() else "none"
-    target = os.readlink(played)
     if not played.exists():
         return "dangling"
-    for source in sources:
-        if target == f"{source}-{label}.mp3":
-            return source
-    return "other"
+    return linkedSource(audioDir, label) or "other"
 
 
 def _relink(link: pathlib.Path, target: str) -> None:
@@ -390,15 +554,77 @@ def preferred(audioDir: pathlib.Path, label: str, prefer: str) -> typing.Optiona
     return None
 
 
+def selectIfUnset(audioDir: pathlib.Path, label: str) -> typing.Optional[str]:
+    """ For a frame whose <label>.mp3 plays nothing: the source its (dangling) link names if that is there
+    now, as after a clean or a fresh clone; else the recording, else the tts. Also a missing <label>.length
+    beside a link. Returns the source linked, or None when nothing changed. """
+    state = playing(audioDir, label)
+    if state in sources:
+        if path(audioDir, None, label, "length").exists():
+            return None
+        return state if select(audioDir, label, state) is None else None
+    if state not in ("none", "dangling"):
+        return None
+    named = linkedSource(audioDir, label)
+    source = named if named and has(audioDir, named, label) else preferred(audioDir, label, "rec")
+    if source and select(audioDir, label, source) is None:
+        return source
+    return None
+
+
+#
+# The narration as text, for a tele-prompter
+#
+
+def narrationsWrite(audioDir: pathlib.Path, frames: typing.List[Frame]) -> typing.Tuple[int, int]:
+    """ <label>.narr per frame with narration and narrations.txt (all of them in deck order under a heading
+    line "[n] label"); only files whose text changes are written. A .narr of a frame now without narration
+    is removed. Returns (written, unchanged). """
+    written = unchanged = 0
+
+    def put(p: pathlib.Path, text: str) -> None:
+        nonlocal written, unchanged
+        try:
+            if p.read_text() == text:
+                unchanged += 1
+                return
+        except OSError:
+            pass
+        writeText(p, text)
+        written += 1
+
+    whole = []
+    for n, frame in enumerate(frames, 1):
+        narr = path(audioDir, None, frame.label, "narr")
+        if not frame.narration:
+            narr.unlink(missing_ok=True)
+            continue
+        put(narr, frame.narration + "\n")
+        whole.append(f"[{n}] {frame.label}\n{frame.narration}\n")
+    put(audioDir / narrationsName, "\n".join(whole))
+    return written, unchanged
+
+
+#
+# Cleaning
+#
+
+def _ownLabel(name: str) -> typing.Optional[str]:
+    """ The label of a frame file: <source>-<label>.<ext> or <label>.<mp3|length|narr|textHash|wav>. """
+    match = re.fullmatch(r"(?:(?:rec|tts)-)?(.+)\.(mp3|length|narr|textHash|wav)", name)
+    return match.group(1) if match else None
+
+
 def ttsCleanPaths(audioDir: pathlib.Path,
                   labels: typing.Optional[typing.List[str]] = None) -> typing.List[pathlib.Path]:
-    """ What ttsGenerate can make again: tts-<label>.*, the links to them, dangling links, leftovers of an
-    interrupted run, __pycache__. Never rec-* (a recording's .textHash says which narration it was made
-    from), the links to them, or the planted files. With labels, only those frames' tts and links. """
+    """ What ttsGenerate can make again: tts-<label>.*, the <label>.length links to them, dangling .length
+    links, leftovers of an interrupted run, __pycache__. Never rec-*, a <label>.mp3 link (git keeps them: the
+    record of what plays; one to tts dangles until ttsGenerate), or the planted files. With labels, only those
+    frames' tts and .length links. """
     found: typing.List[pathlib.Path] = []
     if labels is None:
         found += sorted(audioDir.glob("tts-*"))
-        for each in sorted(audioDir.iterdir()):
+        for each in sorted(audioDir.glob("*.length")):
             if each.is_symlink() and (not each.exists() or os.readlink(each).startswith("tts-")):
                 found.append(each)
         found += sorted(audioDir.glob(".*.tmp*")) + sorted(audioDir.glob(".*.lnk")) + sorted(audioDir.glob(".tts-*"))
@@ -409,11 +635,39 @@ def ttsCleanPaths(audioDir: pathlib.Path,
             for ext in ("mp3", "length", "textHash"):
                 if path(audioDir, "tts", label, ext).exists():
                     found.append(path(audioDir, "tts", label, ext))
-            for ext in ("mp3", "length"):
-                link = path(audioDir, None, label, ext)
-                if link.is_symlink() and os.readlink(link).startswith("tts-"):
-                    found.append(link)
+            link = path(audioDir, None, label, "length")
+            if link.is_symlink() and os.readlink(link).startswith("tts-"):
+                found.append(link)
     return found
+
+
+def audioCleanPaths(audioDir: pathlib.Path) -> typing.List[pathlib.Path]:
+    """ All that the tool makes again: what ttsClean removes, the .narr files, narrations.txt and every
+    .length (rec-<label>.length too, and the links). Never rec-<label>.mp3, rec-<label>.textHash or a
+    <label>.mp3 link. """
+    found = ttsCleanPaths(audioDir)
+    found += sorted(audioDir.glob("*.narr"))
+    if (audioDir / narrationsName).exists():
+        found.append(audioDir / narrationsName)
+    found += [each for each in sorted(audioDir.glob("*.length")) if each not in found]
+    return found
+
+
+def orphanPaths(audioDir: pathlib.Path, deckLabelSet: typing.Set[str]) -> typing.Dict[str, typing.List[pathlib.Path]]:
+    """ The frame files of labels that are not in the deck, by label (renamed or removed frames). """
+    orphans: typing.Dict[str, typing.List[pathlib.Path]] = {}
+    for each in sorted(audioDir.iterdir()):
+        label = _ownLabel(each.name)
+        if label and label not in deckLabelSet:
+            orphans.setdefault(label, []).append(each)
+    return orphans
+
+
+def isTtsOwned(p: pathlib.Path) -> bool:
+    """ An orphan that clean=tts deletes: tts-*, a .narr, a .length, or a link to tts. Not rec-* or a wav. """
+    if p.name.startswith("tts-") or p.suffix in (".narr", ".length"):
+        return not p.name.startswith("rec-")
+    return p.is_symlink() and os.readlink(p).startswith("tts-")
 
 
 def remove(p: pathlib.Path) -> None:
@@ -424,6 +678,21 @@ def remove(p: pathlib.Path) -> None:
 
 
 #
+# Programs
+#
+
+def missingPrograms(needTts: bool) -> typing.List[str]:
+    """ What audioBuild needs and does not find, each with where it comes from. """
+    missing = []
+    for prog in ("ffmpeg", "ffprobe"):
+        if shutil.which(prog) is None:
+            missing.append(f"{prog} (apt: ffmpeg)")
+    if needTts and not lcntTtsInfo.piperPresent():
+        missing.append(f"{lcntTtsInfo.piperBin} (piperTts-sbom.pcs -i sbom_fullUpdate)")
+    return missing
+
+
+#
 # Planting
 #
 
@@ -431,8 +700,9 @@ spcsTemplate = '''#!/usr/bin/env python
 
 """ #+begin_org
 * audioProc.spcs --- the audio of this LCNT document (the parent directory).
-* tts-<label>.* are written by ttsGenerate, rec-<label>.* are your recordings, and
-* <label>.mp3 / <label>.length (what Reveal plays) are links selected with audioSelect.
+* The frames are the deck's (../disposition.gened), the narration their pnote.
+* rec-<label>.mp3 are your recordings, tts-<label>.* are written by ttsGenerate, and
+* <label>.mp3 / <label>.length (what Reveal plays) are links; audioBuild does it all.
 #+end_org """
 
 from bisos.lcnt import lcntAudio_seed  # noqa: F401  _atExit_
@@ -444,12 +714,15 @@ lcntAudio_seedInfo.setup(
 )
 '''
 
-gitignoreTemplate = """# Audio is regenerated (tts-) or kept elsewhere (rec-); the links say what plays.
-*.mp3
-*.wav
+gitignoreTemplate = """# Kept in git: rec-<label>.mp3 and rec-<label>.textHash (the recordings) and the <label>.mp3 links
+# (what plays). Made again by audioProc.spcs -i audioBuild: the tts, the lengths, the narration text.
+tts-*
 *.length
-*.textHash
+*.narr
+narrations.txt
+*.wav
 .*.tmp*
+.*.lnk
 .tts-*
 __pycache__/
 """

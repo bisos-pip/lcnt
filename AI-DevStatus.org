@@ -26,6 +26,12 @@ Note to a fresh Claude: this file is intentionally sparse at project start.
 Fill in the sections below when asked to update, following the structure provided.
 
 * Current State
+- 2026-11-30 (from a bisos-pip/b session, not released): WorkPlan 4.16. =audio/audioProc.spcs=
+  replaces the Bash =mmUniteAudio.sh=: the frames come from =disposition.gened= (narration from the
+  source by label), the recording is =rec-<label>.mp3= (no =.wav=), =.length= is a file parameter, and new
+  verbs =audioBuild=, =narrationsExtract=, =recImport=, =audioClean=, =audioOrphans=. bisos/lcnt's
+  =beamerDerivedFullBuild= runs =audioBuild=; a release copies what plays. Tested on a scratch copy of the
+  EmacsConf26 document and on the document itself (its WorkPlan 4.3).
 - 2026-11-26 (from a bisos-pip/b session; uncommitted, not released): lcntCore, lcntBases and
   lcntMultiMedia =toolchainCheck= end with =<name> verify: ok|fail ...= (lcntMultiMedia's ok line
   names its Container skips), read by bisos.capability's =cbm_verify= (bisos-pip/capability
@@ -113,9 +119,10 @@ Fill in the sections below when asked to update, following the structure provide
   not run them. The article builds hit a stuck Emacs server (to be looked into) and a =/mode= problem
   of =art-ltr-basic= (the user has a fix). Deferred by the user: aeneas,
   whisper, subed, wdiff, the subtitle work. OBS profile and websocket, =mmUniteVideo.cs=: not written.
-  Narration audio: nobody has listened (no sound device in the container); the Reveal deck has not been
-  played with it; a release copies =revealJsBase/audio= as a link (=cp -r= in =seedLcntProc.sh=), so it
-  carries no audio; =recordCmnds= / =recFinalize= tested with a fake recording only.
+  Narration audio: the user has listened on a box with sound (tts); recordings tested with synthetic mp3s
+  only; =recImport= not run on a real =mmUniteAudio.sh= document; a full release with
+  =vis_releaseAudioResolve= not run (the function tested alone); the released =disposition.gened= and
+  =figures= are still links that do not resolve from =Release/=.
 
 * Key Design Decisions
   - Everything is core; the environment decides what is installed: Container = PDF and reveal HTML only
@@ -137,6 +144,12 @@ Fill in the sections below when asked to update, following the structure provide
     from scratch on public-domain recordings. A frame's TTS and a recording coexist, and a relative link
     chooses what plays: the Reveal player and the HTML are not changed. The tool is a spread-planted
     =.spcs= in =audio/=, not the Bash ICM =mmUniteAudio.sh= (left for older documents).
+  - Audio (User, 2026-11-30, WorkPlan 4.16): =mmUniteAudio.sh= is obsolete. Frames from
+    =disposition.gened= (what the deck shows, the image labels), narration from the source by label; the
+    original recording is =rec-<label>.mp3= exported once (192 kbps CBR, 48 kHz, mono): smaller and no
+    conversion, at the cost of a re-encode per re-edit; =.length= stays a file parameter for Impressive;
+    git keeps recordings and the =<label>.mp3= links. The build reads =audioBuild='s verdict line, since
+    a failed command exits 0.
   - Out-of-chain: the clone =bro_lcntBases-rawBisos= and =rePublication/fonts= are not in
     =bxRepos-gitist.pcs=; recorded in the AI-Outputs ledger (=blee-binders/evolution=, committed).
   - Out-of-chain: the font "XB Zar" comes from the clone =/bisos/git/auth/bxRepos/rePublication/fonts=

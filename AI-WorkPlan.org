@@ -931,6 +931,57 @@ the player stays as it is and the choice is made by links; the tool is a spread-
 - Known: a failing command exits 0 (=g_csMain=). Not done: =setup.py= lists the seed at the next
   =pypiProc.sh= run; a panel; the release step copies =revealJsBase/audio= as a link (=cp -r= in
   =seedLcntProc.sh=), so a release carries no audio; nobody has listened yet (no sound device here).
+- 2026-11-30 Superseded in part by [[4.16]]: no =.wav=, frames from =disposition.gened=, =.length= as a
+  file parameter.
+
+** TODO [#A] <<4.16>> =audioProc.spcs= replaces =mmUniteAudio.sh=: frames from =disposition.gened=, =rec-<label>.mp3=, in the build
+:PROPERTIES:
+:ORIGIN: Mohsen
+:IMPORTANCE: High
+:REPO: this bisos/lcnt bisos/defaults
+:FOUND: <2026-11-30 Mon>
+:END:
+Planned and decided in the LCNT document AI-Activity
+=bxlcnt/bro_lcntBases-rawBisos/lcnt/lgpc/rawBisos/permanent/examples/aiActivity_EmacsConf26=, its
+AI-WorkPlan 4.3, which holds the decisions and their reasons: the hybrid (frames and order from
+=disposition.gened/slideN/value=, narration from the source's =\pnote= by label); =rec-<label>.mp3= is the
+original (no =.wav=; 192 kbps CBR, 48 kHz, mono); =.length= a file parameter; git keeps the recordings and
+the =<label>.mp3= links; =narrationsExtract=; =audioClean=, =audioOrphans=; =recImport= for documents of
+=mmUniteAudio.sh=; =beamerDerivedFullBuild= runs it.
+----- Results: ------
+2026-11-30 Written and tested on a scratch copy of the EmacsConf26 document (see its 4.3 for the run on
+the document itself).
+- =lcntAudio_seedInfo.py=: =deckLabels()= / =deckOf()= (the hybrid; =Deck.hidden= are source labels not in
+  the deck); =writeLength()= / =lengthMs()= (file parameter, and the old plain file read, converted when met);
+  =recFinalizeOne()= without conversion, its =.textHash= =<narrationHash> mp3-<audioHash>= so that a run
+  marks only a new or replaced recording current; =formatProblems()= (ffprobe); =recImportOne()= (a real
+  =<label>.wav=, not a placeholder of 1.1 s or less, into =rec-<label>.mp3=; the old =<label>.mp3= and
+  =<label>.length= removed); =selectIfUnset()= (a dangling link keeps the source it names, as after a clean
+  or a fresh clone); =narrationsWrite()=; =audioCleanPaths()=, =orphanPaths()=; =missingPrograms()=; the
+  new =.gitignore= and spcs templates.
+- =lcntAudio_csu.py=: new =audioBuild= (programs checked, =recFinalize= with a new recording selected,
+  =ttsGenerate=, =narrationsExtract=, then the line =audioBuild: ok|fail frames= ...=), =narrationsExtract=,
+  =recImport=, =audioClean=, =audioOrphans= (=--clean=tts=, the module's one CS param); the others read the
+  deck. =ttsClean= keeps the =<label>.mp3= links (tracked in git), a refinement of 4.3's "links to tts".
+- =py3/bin/beamerExternalExtensions.py=: =latexSrcToDispositionUpdate= records =audio/<label>.mp3=, not
+  =<label>.wav=, as a frame's =audio= parameter. Found, not fixed: its Impressive readers use =icm=, which is
+  not imported there (pyflakes F821), so that path fails before reaching the audio.
+- bisos/lcnt =seedLcntProc.sh=: =vis_audioBuild= (skips where =audio/audioProc.spcs= is not planted; reads
+  the verdict line, since a failed command exits 0), called by =beamerDerivedFullBuild= after the frame
+  images; =vis_releaseAudioResolve= after both =cp -r= of a released html directory. =seedMmUnite.sh=:
+  =startAudio= plants =audioProc.spcs=; =screenCastingFullUpdate= / =FullClean= run =audioBuild= /
+  =audioClean= where it is planted, =mmUniteAudio.sh= otherwise.
+- bisos/defaults: the =mmUniteAudio.sh= template is marked obsolete, with the =recImport= line.
+- Tested on the scratch copy: 45 deck frames, none hidden; old plain =.length= files converted; two synthetic
+  recordings (one at 44.1 kHz stereo 128 kbps, reported) recorded and selected; rerun unchanged; =audioSelect
+  tts= kept across runs; an edited =\pnote= regenerated one tts and showed both sources stale; a replaced
+  recording marked current; =recImport= of a 4 s wav (old derived files removed, linked) with a 1 s
+  placeholder skipped; =audioOrphans= and =--clean=tts= (recording kept); =ttsClean= then =audioBuild=
+  (44 tts in 3 min 33 s, links back to their sources); =audioClean= (recordings and links kept); no
+  =disposition.gened= gives =audioBuild: fail ... run lcntProc.sh -i beamerDerivedFullBuild=.
+- Not done: a release run (=vis_releaseAudioResolve= is tested alone, see EmacsConf26 4.3); a real
+  recording; =recImport= on a real document of =mmUniteAudio.sh= (none on this host); =setup.py= lists
+  =lcntAudio-seed.cs= at the next =pypiProc.sh= run; the bisos.lcnt release is Mohsen's.
 
 ** -
 
