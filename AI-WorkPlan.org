@@ -983,6 +983,46 @@ the document itself).
   recording; =recImport= on a real document of =mmUniteAudio.sh= (none on this host); =setup.py= lists
   =lcntAudio-seed.cs= at the next =pypiProc.sh= run; the bisos.lcnt release is Mohsen's.
 
+** TODO [#B] <<4.17>> Which =audio/<label>.mp3= links go into git: a rule kept by =audioProc.spcs= :aiAndMe:
+:PROPERTIES:
+:ORIGIN: Mohsen
+:IMPORTANCE: Medium
+:REPO: this
+:FOUND: <2026-12-02 Wed>
+:END:
+On hold (Mohsen, 2026-12-02): not to be implemented before recording and using the audio of the
+EmacsConf26 document (=bxlcnt/.../aiActivity_EmacsConf26=) in practice; maintaining the links in git by
+hand may turn out to be enough. Found there: none of its 47 links had been committed (all to tts).
+
+The rule, proposed by Mohsen and refined:
+| =<label>.mp3= points to                     | in git | why                                              |
+|-------------------------------------------+--------+--------------------------------------------------|
+| =rec-<label>.mp3=                           | yes    | the recording is the choice; other hosts play it |
+| =tts-<label>.mp3=, =rec-<label>.mp3= exists   | yes    | tts chosen over a recording: only the link says so |
+| =tts-<label>.mp3=, no recording             | no     | tts is the default; any host rebuilds the same   |
+Mohsen's "forced into git" case is row 2, so it can be derived: =audioSelect tts <label>= is the force.
+Without the link in git, =audioBuild= on a fresh clone links a frame playing nothing to its recording,
+and the choice of tts is lost. A tracked list (=audio/gitKeep=) for a tts link with no recording is
+possible but adds nothing (left out unless practice shows a need).
+
+Enforcement: =.gitignore= matches names, not link targets, so =audioProc.spcs= writes the rule into an
+owned section of =audio/.gitignore=:
+: /*.mp3
+: !/rec-*.mp3
+: # BEGIN audioProc gitKeep --- rewritten by audioBuild and audioSelect; do not edit
+: !/<label>.mp3        (one line per label of rows 1 and 2)
+: # END audioProc gitKeep
+- =gitKeepLabels(deck)= and =gitignoreWrite(audioDir, labels)= in =lcntAudio_seedInfo.py=; the section
+  rewritten only when it changes, at the end of =audioBuild=, =audioSelect=, =recImport=, =recFinalize=.
+- =gitignoreTemplate= gains the two lines and an empty section; =audioPlant= still leaves an existing
+  =.gitignore= alone (the next =audioBuild= adds the section).
+- =audioReport= gets a git column (keep/ignore) and, from =git ls-files=, warns of a tracked link the rule
+  now ignores (an ignore rule does not untrack): it prints =git rm --cached audio/<label>.mp3= for the
+  user. The tool never stages, adds or removes.
+- A link that becomes kept stops being ignored and shows as untracked; a release (=cp -L=) is unaffected.
+Then the skill =lcnt-multimedia= (its git bullet) and the EmacsConf26 =AI-DevStatus.org= audio line.
+----- AI Results: ------
+
 ** -
 
 * Stage 5: Adjustments based on usage
