@@ -49,6 +49,13 @@ from bisos.lcnt import lcntTtsInfo
 #     the cleans never remove a <label>.mp3 link.
 #   - <label>.narr and narrations.txt: the readable narration, for a tele-prompter.
 #
+# Added with the user, 2026-12-02 (bisos-pip/lcnt AI-WorkPlan.org 4.18):
+#   - recordFrame <label> starts a recording from a silent rec-<label>.mp3 (placeholderMs, in recFormat) and
+#     opens it in Audacity; any frame, in any order. Export over the same file. The placeholder is no
+#     recording: recFinalize gives it no .length or .textHash, so nothing selects it.
+#   - When no Audacity runs, recordFrame presets its export (audacity.cfg): MP3, constant 192 kbps, into the
+#     document's audio/. Export is then Ctrl+Shift+E, Enter, Yes (replace).
+#
 
 sources = ("rec", "tts")
 spcsName = "audioProc.spcs"
@@ -60,6 +67,7 @@ wordsPerMinute = 140          # for estimates only, before any audio exists
 sentenceSilence = "0.3"       # seconds after each sentence (piper)
 recFormat = {"sample_rate": "48000", "channels": 1, "bit_rate": 192000}   # what a recording is exported as
 placeholderMaxMs = 1100       # mmUniteAudio.sh's frameNamesPrepare wrote 1 s of silence per frame
+placeholderMs = 500           # the silent rec-<label>.mp3 recordFrame starts from
 
 
 @dataclasses.dataclass
@@ -375,11 +383,13 @@ def ttsKey(frame: Frame, spokenText: str, voice: str) -> str:
     return f"{frame.narrationHash} {voice} piper-{lcntTtsInfo.piperVersion} spoken-{spokenHash}"
 
 
-def mp3FromAudio(audio: pathlib.Path, mp3: pathlib.Path, args: typing.List[str]) -> typing.Optional[str]:
+def mp3FromAudio(audio: typing.Union[pathlib.Path, str], mp3: pathlib.Path, args: typing.List[str],
+                 inputArgs: typing.Sequence[str] = ()) -> typing.Optional[str]:
     """ None, or why not. Written beside, then moved into place. """
     tmp = mp3.with_name(f".{mp3.stem}.tmp.mp3")
     run = subprocess.run(
-        ["ffmpeg", "-loglevel", "error", "-y", "-i", str(audio), "-codec:a", "libmp3lame", *args, str(tmp)],
+        ["ffmpeg", "-loglevel", "error", "-y", *inputArgs, "-i", str(audio), "-codec:a", "libmp3lame", *args,
+         str(tmp)],
         capture_output=True, text=True, check=False)
     if run.returncode != 0:
         tmp.unlink(missing_ok=True)
@@ -389,7 +399,13 @@ def mp3FromAudio(audio: pathlib.Path, mp3: pathlib.Path, args: typing.List[str])
 
 
 ttsMp3Args = ["-qscale:a", "4"]
-recMp3Args = ["-b:a", "192k", "-ar", "48000", "-ac", "1"]     # recFormat, for recImport
+recMp3Args = ["-b:a", "192k", "-ar", "48000", "-ac", "1"]     # recFormat, for recImport and placeholders
+
+
+def placeholderWrite(mp3: pathlib.Path) -> typing.Optional[str]:
+    """ The silent rec-<label>.mp3 a recording starts from: placeholderMs in recFormat. None, or why not. """
+    return mp3FromAudio(f"anullsrc=r={recFormat['sample_rate']}:cl=mono", mp3,
+                        ["-t", f"{placeholderMs / 1000}", *recMp3Args], inputArgs=["-f", "lavfi"])
 
 
 def ttsGenerateOne(audioDir: pathlib.Path, frame: Frame, voice: str,
@@ -436,8 +452,10 @@ def ttsGenerateOne(audioDir: pathlib.Path, frame: Frame, voice: str,
 
 
 def recFinalizeOne(audioDir: pathlib.Path, frame: Frame) -> typing.Tuple[str, typing.Optional[str]]:
-    """ ("recorded" | "current" | "skipped" | "failed", detail) for rec-<label>.mp3, the original. Its .length
-    is made when missing or older. Its .textHash is "<narrationHash> mp3-<audioHash>": a recording with
+    """ ("recorded" | "current" | "placeholder" | "skipped" | "failed", detail) for rec-<label>.mp3, the
+    original. Its .length is made when missing or older. One of placeholderMaxMs or less is recordFrame's
+    silence, not a recording: it gets no .length or .textHash (a placeholder never has a current .length,
+    so a finalized recording is not probed again). Its .textHash is "<narrationHash> mp3-<audioHash>": a recording with
     another audio hash (new, or replaced) is marked as made from the narration as it is now ("recorded");
     an unchanged one keeps its line, so a later narration change shows it stale. """
     mp3 = path(audioDir, "rec", frame.label, "mp3")
@@ -449,6 +467,8 @@ def recFinalizeOne(audioDir: pathlib.Path, frame: Frame) -> typing.Tuple[str, ty
         ms = probeMs(mp3)
         if ms is None:
             return "failed", f"no duration for {mp3.name}"
+        if ms <= placeholderMaxMs:
+            return "placeholder", f"{ms / 1000:.1f}s of silence, not recorded yet"
         writeLength(length, ms)
     ms = lengthMs(length) or 0
     hashFile = path(audioDir, "rec", frame.label, "textHash")
@@ -462,11 +482,12 @@ def recFinalizeOne(audioDir: pathlib.Path, frame: Frame) -> typing.Tuple[str, ty
     return "recorded", note
 
 
-def isPlaceholder(wav: pathlib.Path) -> bool:
-    """ The 1 s of silence mmUniteAudio.sh's frameNamesPrepare put in place of a recording. """
-    if wav.stat().st_size == 0:
+def isPlaceholder(audio: pathlib.Path) -> bool:
+    """ Silence in place of a recording: recordFrame's rec-<label>.mp3, or the 1 s <label>.wav of
+    mmUniteAudio.sh's frameNamesPrepare. """
+    if audio.stat().st_size == 0:
         return True
-    ms = probeMs(wav)
+    ms = probeMs(audio)
     return ms is not None and ms <= placeholderMaxMs
 
 
@@ -501,6 +522,76 @@ def has(audioDir: pathlib.Path, source: str, label: str) -> bool:
 def isStale(audioDir: pathlib.Path, source: str, frame: Frame) -> bool:
     words = readWords(path(audioDir, source, frame.label, "textHash"))
     return bool(words) and words[0] != frame.narrationHash
+
+
+def recState(audioDir: pathlib.Path, frame: Frame) -> str:
+    """ "none", "placeholder", "new" (exported, not finalized yet), "recorded" or "stale". """
+    mp3 = path(audioDir, "rec", frame.label, "mp3")
+    if not mp3.is_file():
+        return "none"
+    value = path(audioDir, "rec", frame.label, "length") / "value"
+    if not has(audioDir, "rec", frame.label) or (value.is_file() and value.stat().st_mtime < mp3.stat().st_mtime):
+        return "placeholder" if isPlaceholder(mp3) else "new"
+    return "stale" if isStale(audioDir, "rec", frame) else "recorded"
+
+
+def audacityCfg() -> pathlib.Path:
+    """ Audacity's settings: ~/.audacity-data/audacity.cfg when there is one (older Audacity), else XDG. """
+    legacy = pathlib.Path.home() / ".audacity-data" / "audacity.cfg"
+    if legacy.is_file():
+        return legacy
+    base = os.environ.get("XDG_CONFIG_HOME") or str(pathlib.Path.home() / ".config")
+    return pathlib.Path(base) / "audacity" / "audacity.cfg"
+
+
+def _cfgSet(text: str, section: str, key: str, value: str) -> str:
+    """ key=value in [section] of a wx config (keys may precede the first section), other lines untouched. """
+    lines = text.splitlines()
+    header = f"[{section}]"
+    if header not in lines:
+        return "\n".join(lines + [header, f"{key}={value}"]) + "\n"
+    start = lines.index(header)
+    end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("[")), len(lines))
+    for i in range(start + 1, end):
+        if lines[i].split("=", 1)[0] == key:
+            lines[i] = f"{key}={value}"
+            break
+    else:
+        lines.insert(end, f"{key}={value}")
+    return "\n".join(lines) + "\n"
+
+
+def audacityExportPreset(audioDir: pathlib.Path) -> typing.Optional[str]:
+    """ Audacity's export dialog set to recFormat's MP3 (constant 192 kbps) into audioDir, the keys Audacity
+    3.7 keeps in audacity.cfg; mono and 48 kHz come from the placeholder. Only while no Audacity runs: one
+    writes the file when it quits. None, or why not. """
+    if subprocess.run(["pgrep", "-x", "audacity"], capture_output=True, check=False).returncode == 0:
+        return "audacity is running: its export folder and format stay as they are"
+    cfg = audacityCfg()
+    if not cfg.is_file():
+        return f"no {cfg} (Audacity never ran): set the export once"
+    text = cfg.read_text()
+    new = text
+    for section, key, value in (("ExportAudioDialog", "Format", "MP3"),
+                                ("ExportAudioDialog", "DefaultPath", str(audioDir)),
+                                ("FileFormats", "MP3RateModeChoice", "CBR"),
+                                ("FileFormats", "MP3CbrRate", str(recFormat["bit_rate"] // 1000))):
+        new = _cfgSet(new, section, key, value)
+    if new != text:
+        writeText(cfg, new)
+    return None
+
+
+def audacityStart(audio: pathlib.Path) -> typing.Optional[str]:
+    """ audacity <audio>, detached (Audacity 3 is one instance: a running one opens the file and this returns
+    at once). None, or why it was not started. """
+    if shutil.which("audacity") is None:
+        return "audacity not found (apt: audacity)"
+    if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+        return "no DISPLAY"
+    subprocess.Popen(["audacity", str(audio)], cwd=audio.parent, stdin=subprocess.DEVNULL,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    return None
 
 
 def linkedSource(audioDir: pathlib.Path, label: str) -> typing.Optional[str]:
@@ -557,13 +648,14 @@ def preferred(audioDir: pathlib.Path, label: str, prefer: str) -> typing.Optiona
 def selectIfUnset(audioDir: pathlib.Path, label: str) -> typing.Optional[str]:
     """ For a frame whose <label>.mp3 plays nothing: the source its (dangling) link names if that is there
     now, as after a clean or a fresh clone; else the recording, else the tts. Also a missing <label>.length
-    beside a link. Returns the source linked, or None when nothing changed. """
+    beside a link, and a link to a source that is not there with its .length (recordFrame's silent
+    rec-<label>.mp3 in place of a deleted recording). Returns the source linked, or None when nothing changed. """
     state = playing(audioDir, label)
-    if state in sources:
+    if state in sources and has(audioDir, state, label):
         if path(audioDir, None, label, "length").exists():
             return None
         return state if select(audioDir, label, state) is None else None
-    if state not in ("none", "dangling"):
+    if state not in ("none", "dangling") + sources:
         return None
     named = linkedSource(audioDir, label)
     source = named if named and has(audioDir, named, label) else preferred(audioDir, label, "rec")

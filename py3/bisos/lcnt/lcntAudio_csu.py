@@ -35,6 +35,7 @@ The frames are the deck's, from =../disposition.gened= (=lcntProc.sh -i beamerDe
 and each has a narration, the text of its pnote in the source. Reveal plays =audio/<label>.mp3= (frameaudio).
 Two sources are kept side by side and a link selects what plays:
 | =rec-<label>.mp3 .textHash= (=.length=) | the author's recording, the original; recFinalize adds the rest   |
+|                                         | recordFrame starts it as 0.5 s of silence (no .length: not played) |
 | =tts-<label>.mp3 .length .textHash=     | written by ttsGenerate (Piper), redone when the narration changes |
 | =<label>.mp3 <label>.length=            | relative links to one source                                      |
 | =<label>.narr=, =narrations.txt=        | the narration as text, for a tele-prompter (narrationsExtract)    |
@@ -94,6 +95,12 @@ def framesFor(argsList: typing.Optional[list[str]]) -> typing.Tuple[info.AudioPa
     """ The params of this plant and its deck's frames, narrowed to the labels given. Raises ValueError. """
     p, _, frames = deckFor(argsList)
     return p, frames
+
+
+def spcsCmnd(p: info.AudioParams) -> str:
+    """ ./audioProc.spcs when run in the audio directory, else its full path. """
+    here = pathlib.Path.cwd().resolve() == p.audioDir.resolve()
+    return f"./{info.spcsName}" if here else str(p.audioDir / info.spcsName)
 
 
 def mmss(ms: int) -> str:
@@ -367,7 +374,9 @@ class audioReport(cs.Cmnd):
             notes = [] if frame.words else ["no narration"]
             recMp3 = info.path(p.audioDir, "rec", frame.label, "mp3")
             if recMp3.is_file():
-                notes += info.formatProblems(recMp3)
+                state = info.recState(p.audioDir, frame)
+                notes += [f"rec {state}"] if state in ("placeholder", "new") else []
+                notes += info.formatProblems(recMp3) if state != "placeholder" else []
             print(f"{frame.label:28} {plays:8} {sourceCell('tts', frame):11} {sourceCell('rec', frame):11} {', '.join(notes)}")
         playsStr = ", ".join(f"{source} {counts[source]} frames {mmss(totals[source])}" for source in info.sources)
         others = ", ".join(f"{kind} {n}" for kind, n in counts.items() if kind not in info.sources)
@@ -399,18 +408,86 @@ class recordCmnds(cs.Cmnd):
             return failed(cmndOutcome)
 ####+END:
         self.cmndDocStr(f""" #+begin_org
-** [[elisp:(org-cycle)][| *CmndDesc:* | ]]  Print, per frame with narration, where its recording goes: record in audacity, edit, then export once as rec-<label>.mp3 (192 kbps CBR, 48 kHz, mono); then audioBuild. Runs nothing: recording needs a sound device, which a container lacks.
+** [[elisp:(org-cycle)][| *CmndDesc:* | ]]  Print, per frame with narration, the recordFrame command that records it, with the state of its recording (none, placeholder, new, recorded, stale). Runs nothing.
         #+end_org """)
         try:
             p, frames = framesFor(argsList)
         except (ValueError, OSError) as err:
             b_io.eh.problem_usageError(str(err))
             return failed(cmndOutcome)
-        print("# audacity: record and edit, then File > Export Audio: MP3, Constant 192 kbps, 48000 Hz, Mono, as:")
+        spcs = spcsCmnd(p)
         for frame in frames:
             if frame.words:
-                print(f"{info.path(p.audioDir, 'rec', frame.label, 'mp3')}")
-        print(f"{p.audioDir / info.spcsName} -i audioBuild      # finalizes them and selects the new ones")
+                print(f"{spcs} -i recordFrame {frame.label:28} # {info.recState(p.audioDir, frame)}")
+        print(f"{spcs} -i audioBuild      # finalizes the new ones and selects them")
+        return cmndOutcome.set(opError=b.OpError.Success, opResults=None)
+
+
+####+BEGIN: b:py3:cs:cmnd/classHead :cmndName "recordFrame" :extent "verify" :ro "cli" :comment "" :parsMand "" :parsOpt "" :argsMin 1 :argsMax 1 :pyInv ""
+""" #+begin_org
+*  _[[elisp:(blee:menu-sel:outline:popupMenu)][±]]_ _[[elisp:(blee:menu-sel:navigation:popupMenu)][Ξ]]_ [[elisp:(outline-show-branches+toggle)][|=]] [[elisp:(bx:orgm:indirectBufOther)][|>]] *[[elisp:(blee:ppmm:org-mode-toggle)][|N]]*  CmndSvc-   [[elisp:(outline-show-subtree+toggle)][||]] <<recordFrame>>  =verify= argsMin=1 argsMax=1 ro=cli   [[elisp:(org-cycle)][| ]]
+#+end_org """
+class recordFrame(cs.Cmnd):
+    cmndParamsMandatory = [ ]
+    cmndParamsOptional = [ ]
+    cmndArgsLen = {'Min': 1, 'Max': 1,}
+
+    @cs.track(fnLoc=True, fnEntry=True, fnExit=True)
+    def cmnd(self,
+             rtInv: cs.RtInvoker,
+             cmndOutcome: b.op.Outcome,
+             argsList: typing.Optional[list[str]]=None,  # CsArgs
+    ) -> b.op.Outcome:
+
+        failed = b_io.eh.badOutcome
+        callParamsDict = {}
+        if self.invocationValidate(rtInv, cmndOutcome, callParamsDict, argsList).isProblematic():
+            return failed(cmndOutcome)
+####+END:
+        self.cmndDocStr(f""" #+begin_org
+** [[elisp:(org-cycle)][| *CmndDesc:* | ]]  Record one frame: make its rec-<label>.mp3 when there is none (0.5 s of silence, in the recording format), print the path of its <label>.narr and the export settings, and open the mp3 in audacity. Export over the same file; audioBuild then finalizes and selects it.
+        #+end_org """)
+        if not argsList or len(argsList) != 1:
+            b_io.eh.problem_usageError("one frame label (recordCmnds lists them)")
+            return failed(cmndOutcome)
+        try:
+            p, frames = framesFor(argsList)
+        except (ValueError, OSError) as err:
+            b_io.eh.problem_usageError(str(err))
+            return failed(cmndOutcome)
+        frame = frames[0]
+        if not frame.words:
+            b_io.eh.problem_usageError(f"{frame.label} has no narration (pnote)")
+            return failed(cmndOutcome)
+        mp3 = info.path(p.audioDir, "rec", frame.label, "mp3")
+        made = not mp3.is_file()
+        if made:
+            for ext in ("length", "textHash"):      # of a recording deleted by hand: they would select silence
+                leftover = info.path(p.audioDir, "rec", frame.label, ext)
+                if leftover.exists() or leftover.is_symlink():
+                    info.remove(leftover)
+            reason = info.placeholderWrite(mp3)
+            if reason:
+                b_io.eh.problem_usageError(f"{mp3}: {reason}")
+                return failed(cmndOutcome)
+            info.selectIfUnset(p.audioDir, frame.label)      # a link to the deleted recording: back to tts
+        narr = info.path(p.audioDir, None, frame.label, "narr")
+        if not narr.is_file():
+            info.writeText(narr, frame.narration + "\n")
+        print(f"narration: {narr}")
+        print(f"recording: {mp3}  # {'made: 0.5 s of silence' if made else info.recState(p.audioDir, frame)}")
+        preset = info.audacityExportPreset(p.audioDir)
+        print("audacity:  R records after what is there (Ctrl+A Delete first to start over), Space stops;")
+        if preset is None:
+            print("           Ctrl+Shift+E, Enter, Yes: exported over the same file (MP3 192 kbps CBR, preset);")
+        else:
+            print(f"           not preset ({preset}):")
+            print("           Ctrl+Shift+E into this directory: MP3, Constant, 192 kbps, Mono, 48000 Hz, Yes;")
+        print("           then close without saving the project")
+        print(f"then:      {spcsCmnd(p)} -i audioBuild")
+        reason = info.audacityStart(mp3)
+        if reason:
+            print(f"audacity not started ({reason}): audacity {mp3}")
         return cmndOutcome.set(opError=b.OpError.Success, opResults=None)
 
 
@@ -758,7 +835,8 @@ def examples_csu(planted: bool = True) -> None:
     cmnd('ttsGenerate', comment=" # changed frames only; links frames that play nothing")
     cmnd('ttsGenerate', args="<label>", comment=" # one frame")
     cs.examples.menuChapter('*Recordings: rec-<label>.mp3, the original*')
-    cmnd('recordCmnds', comment=" # where each recording goes, and the export settings")
+    cmnd('recordCmnds', comment=" # the recordFrame command of each frame, with its state")
+    cmnd('recordFrame', args="<label>", comment=" # silent rec-<label>.mp3 if none, the .narr path, audacity")
     cmnd('recFinalize', comment=" # .length and .textHash; a new recording is marked current")
     cmnd('recImport', comment=" # once, from mmUniteAudio.sh's <label>.wav")
     cs.examples.menuChapter('*What plays: <label>.mp3 -> rec- or tts-*')

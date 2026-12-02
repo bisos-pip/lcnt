@@ -26,6 +26,11 @@ Note to a fresh Claude: this file is intentionally sparse at project start.
 Fill in the sections below when asked to update, following the structure provided.
 
 * Current State
+- 2026-12-02 (from a bisos-pip/b session, not released): WorkPlan 4.18. =recordFrame <label>= records
+  any frame from a silent =rec-<label>.mp3= and opens it in Audacity with its export preset
+  (=audacity.cfg=); =recordCmnds= lists those commands with each frame's state; a placeholder is never
+  played. Tested on the EmacsConf26 document with Audacity 3.7 under Xvfb; no voice recorded (no sound
+  device here).
 - 2026-11-30 (from a bisos-pip/b session, not released): WorkPlan 4.16. =audio/audioProc.spcs=
   replaces the Bash =mmUniteAudio.sh=: the frames come from =disposition.gened= (narration from the
   source by label), the recording is =rec-<label>.mp3= (no =.wav=), =.length= is a file parameter, and new
@@ -120,7 +125,7 @@ Fill in the sections below when asked to update, following the structure provide
   of =art-ltr-basic= (the user has a fix). Deferred by the user: aeneas,
   whisper, subed, wdiff, the subtitle work. OBS profile and websocket, =mmUniteVideo.cs=: not written.
   Narration audio: the user has listened on a box with sound (tts); recordings tested with synthetic mp3s
-  only; =recImport= not run on a real =mmUniteAudio.sh= document; a full release with
+  and an Audacity-exported tone only (=recordFrame=, 4.18: no microphone here); =recImport= not run on a real =mmUniteAudio.sh= document; a full release with
   =vis_releaseAudioResolve= not run (the function tested alone); the released =disposition.gened= and
   =figures= are still links that do not resolve from =Release/=.
 

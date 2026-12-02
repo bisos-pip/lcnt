@@ -1023,6 +1023,74 @@ owned section of =audio/.gitignore=:
 Then the skill =lcnt-multimedia= (its git bullet) and the EmacsConf26 =AI-DevStatus.org= audio line.
 ----- AI Results: ------
 
+** TODO [#A] <<4.18>> =recordFrame <label>=: record any frame, any time, from a silent =rec-<label>.mp3= :aiAndMe:
+:PROPERTIES:
+:ORIGIN: Mohsen
+:IMPORTANCE: High
+:REPO: this
+:FOUND: <2026-12-02 Wed>
+:END:
+Why (Mohsen, 2026-12-02): =recordCmnds= only lists the file names, and Audacity cannot open a file that
+does not exist, so recording starts from an empty project and an export name typed by hand. The old
+=mmUniteAudio.sh= flow made a silent file per frame first (=frameNamesBlankGen=); any one could be opened,
+recorded, exported, in any order, so frames could be added to the deck and recorded or re-recorded
+selectively. Back to that, without the =.wav=.
+
+Decided (Mohsen, 2026-12-02):
+- No =.wav= (as 4.16): the starting file is =rec-<label>.mp3= itself, 0.5 s of silence in =recFormat=
+  (192 kbps CBR, 48 kHz, mono). Audacity suggests the project's name and the last folder when exporting,
+  so the export is Enter and "overwrite". No loss: the silence is replaced, the new audio is encoded once.
+  Editing an existing recording re-encodes it (a second generation, small at 192 kbps): re-record rather
+  than edit it many times.
+- The narration: print the full path of =<label>.narr=; the user visits it in Emacs.
+- Frames from =disposition.gened= as now (=framesFor=); a new frame is recorded after a deck build.
+
+The work, in =lcntAudio_seedInfo.py= and =lcntAudio_csu.py=:
+- =recordFrame <label>=: a frame with narration, else a usage error. No =rec-<label>.mp3=: write the
+  silent one (ffmpeg =anullsrc=, =recMp3Args=). Print the =.narr= path, the mp3 path and the export line
+  (MP3, Constant 192 kbps, 48000 Hz, Mono), then start =audacity <mp3>= detached (Audacity 3 is one
+  instance: the command returns at once, so nothing waits for the recording to end). The list of frames
+  with their state is =recordCmnds= (as done: one label exactly).
+- The placeholder is not a recording: =isPlaceholder= (<= =placeholderMaxMs=) on mp3 too; =recFinalizeOne=
+  returns "placeholder" and writes no =.length= / =.textHash=, so =has()= is false and =audioSelect= and
+  =audioBuild= keep the tts; =audioReport= shows it as a placeholder.
+- After recording: =audioBuild= (or =recFinalize <label>=) as now; =formatProblems= reports a wrong export.
+- =recordCmnds= points to =recordFrame=. With 4.17: a placeholder =rec-<label>.mp3= must not go into git.
+- Then the skill =lcnt-multimedia= (the audio section), the =audioProc.spcs= examples, and a release.
+Not testable here: this host has no Audacity and no sound device; the recording is tried on Mohsen's desktop.
+----- AI Results: ------
+2026-12-02, implemented (bisos.lcnt, not released), in =lcntAudio_seedInfo.py= and =lcntAudio_csu.py=:
+- =recordFrame <label>= (exactly one; the framework's =argsMin= is not enforced, so the Cmnd checks it):
+  placeholder =rec-<label>.mp3= (=placeholderWrite=: 0.5 s, 192 kbps CBR, 48 kHz, mono), removes a deleted
+  recording's leftover =.length= / =.textHash= and relinks the frame to tts, prints the =.narr= path, the
+  mp3 path and the Audacity steps, presets the export (below) and starts Audacity (=audacityStart=; no
+  =DISPLAY= or no audacity: prints the command).
+- Added while testing: =audacityExportPreset= writes four keys of =audacity.cfg= (=[ExportAudioDialog]
+  Format=MP3=, =DefaultPath= = the audio dir; =[FileFormats] MP3RateModeChoice=CBR=, =MP3CbrRate=192=), the
+  ones Audacity 3.7 saves after an export, with a line editor (keys precede the first section, so not
+  configparser); skipped while an Audacity runs (it writes the file on quitting). Export is then
+  Ctrl+Shift+E, Enter, Yes. The old =seedAudioProc.sh= did the same with =[Export] Path=.=.
+- =recFinalizeOne=: a file of =placeholderMaxMs= or less is "placeholder", no =.length= / =.textHash=
+  (probed only when its =.length= is missing or older, so finalized recordings are not probed again).
+- =recState=: none, placeholder, new, recorded, stale. =recordCmnds= prints one =recordFrame= line per
+  narrated frame with it (=./audioProc.spcs= when run in =audio/=); =audioReport= notes "rec placeholder" /
+  "rec new" and skips the format check for a placeholder.
+- Fixed while testing: =selectIfUnset= treated a link to =rec-= as set whenever the file existed, so after
+  a recording was deleted the placeholder would have played; it now needs the source with its =.length=.
+- =mp3FromAudio= takes =inputArgs= (=-f lavfi=). Examples and the module table updated.
+Tested on the EmacsConf26 document (=greetings=, =aiDisclosure=), then restored (the audio directory
+lists as before, both frames on tts again): usage errors (no label, unknown label, a frame with no
+pnote); placeholder format (mp3, 48000, 1 ch, 192000); recFinalize/audioReport/audioBuild leave it
+unplayed; a synthetic export -> "new" -> =audioBuild= "recorded, selected"; re-recording; a recording
+deleted by hand (fixed above). Audacity 3.7.3 under Xvfb =:99= with scratch XDG directories (the user's
+=~/.config/audacity= untouched): it opens the placeholder as a mono 48 kHz track named =rec-greetings=;
+with the preset the export dialog shows that name, the audio dir, MP3, Constant, 192 kbps, Mono, 48000
+Hz; a generated 30 s tone exported over it came out 30.5 s, 192 kbps CBR mono, and =audioBuild= selected
+it; a second =recordFrame= while running opened a second window and printed "not preset". Not tested: a
+microphone recording (no sound device here); Audacity's =R= appending after the silence (from its
+documentation, not run). Open: with 4.17, a placeholder =rec-<label>.mp3= is not ignored by today's
+=audio/.gitignore= either, so =git add audio= would take it.
+
 ** -
 
 * Stage 5: Adjustments based on usage
