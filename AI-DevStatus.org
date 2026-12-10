@@ -123,7 +123,9 @@ Fill in the sections below when asked to update, following the structure provide
   The reveal HTML and =matoof-son-26= were built by the user after Stage 3, not by Claude; Claude did
   not run them. The article builds hit a stuck Emacs server (to be looked into) and a =/mode= problem
   of =art-ltr-basic= (the user has a fix). Deferred by the user: aeneas,
-  whisper, subed, wdiff, the subtitle work. OBS profile and websocket, =mmUniteVideo.cs=: not written.
+  subed, wdiff. OBS profile and websocket, =mmUniteVideo.cs=: not written.
+  Captions by Whisper (4.19, 2026-12-03): tested on one document only (aiActivity_EmacsConf26's final
+  video), CPU only; not in =setup.py='s scripts nor released (the dev venv's =lcntAudio-seed.cs= is older).
   Narration audio: the user has listened on a box with sound (tts); recordings tested with synthetic mp3s
   and an Audacity-exported tone only (=recordFrame=, 4.18: no microphone here); =recImport= not run on a real =mmUniteAudio.sh= document; a full release with
   =vis_releaseAudioResolve= not run (the function tested alone); the released =disposition.gened= and

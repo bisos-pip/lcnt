@@ -60,6 +60,7 @@ import pathlib
 import typing
 
 from bisos.lcnt import lcntAudio_seedInfo as info
+from bisos.lcnt import lcntCaption
 
 
 def commonParamsSpecify(
@@ -804,7 +805,8 @@ class audioPlant(cs.Cmnd):
         audioDir.mkdir(exist_ok=True)
         for name, text, mode in ((info.spcsName, info.spcsTemplate, 0o775),
                                  (".gitignore", info.gitignoreTemplate, 0o664),
-                                 (info.lexiconName, info.lexiconTemplate, 0o664)):
+                                 (info.lexiconName, info.lexiconTemplate, 0o664),
+                                 (lcntCaption.lexiconName, lcntCaption.lexiconTemplate, 0o664)):
             target = audioDir / name
             if target.exists():
                 print(f"{target} -- in place")
@@ -821,7 +823,7 @@ def examples_csu(planted: bool = True) -> None:
     literal = cs.examples.execInsert
     if not planted:
         cs.examples.menuChapter('*Plant audio/ in an LCNT document*')
-        cmnd('audioPlant', args=".", comment=" # in the document's directory: audio/audioProc.spcs, .gitignore, ttsLexicon")
+        cmnd('audioPlant', args=".", comment=" # in the document's directory: audio/audioProc.spcs, .gitignore, ttsLexicon, captionLexicon")
         return
     cs.examples.menuChapter('*All of it (the build runs it after the frame images)*')
     cmnd('audioBuild', comment=" # recFinalize, ttsGenerate, narrationsExtract; ends with audioBuild: ok|fail")

@@ -1091,6 +1091,43 @@ microphone recording (no sound device here); Audacity's =R= appending after the 
 documentation, not run). Open: with 4.17, a placeholder =rec-<label>.mp3= is not ignored by today's
 =audio/.gitignore= either, so =git add audio= would take it.
 
+** TODO [#A] <<4.19>> Captions of a video of the deck by Whisper: =whisper-sbom.pcs=, =captionTranscribe= ... =captionEmbed= :aiAndMe:
+:PROPERTIES:
+:ORIGIN: Mohsen
+:IMPORTANCE: High
+:REPO: this
+:FOUND: <2026-12-03 Thu>
+:END:
+Why: the EmacsConf26 talk (bxlcnt aiActivity_EmacsConf26 AI-WorkPlan 4.4) needed a =.vtt= for its final
+video, a 45-minute recording of the Reveal deck playing, with three screencasts that have no narration
+text. The old way (aeneas force-aligning a =.narration=, =mmUniteVideo.sh=) needs the exact text, and
+aeneas is unmaintained and hard to install. 4.4 asked for the process automated for any LCNT document.
+
+Decided (Mohsen, 2026-12-03): aeneas dropped, Whisper does the timing too; the captions are what was
+actually said, not the =\pnote= text; the tooling is in bisos.lcnt.
+----- Results: ------
+2026-12-03 (Claude, in the aiActivity_EmacsConf26 session; the details are in its 4.4 Results).
+- =whisper-sbom.pcs= and =lcntWhisperInfo.py=, as =piperTts-sbom.pcs= / =lcntTtsInfo.py=: faster-whisper
+  1.2.1 in =/bisos/venv/py3/isolated/fasterWhisper=, its 23-package set hash-pinned (PyPI digests from
+  =pip --dry-run --report=); Systran's faster-whisper-large-v3 (MIT) at a pinned revision, each file
+  sha256-checked, in =/bisos/var/lcnt/whisperModels/=. CPU only, int8 (the RTX 5060 Ti, compute 12.0,
+  would need the CUDA 12 cuBLAS/cuDNN wheels).
+- =lcntCaption.py= (library), =lcntCaption_csu.py= (commands of =audio/audioProc.spcs=, added to
+  =lcntAudio-seed.cs='s csuList and menu), =lcntWhisperWorker.py= (run by the venv's python; it reads the
+  wav itself, since PyAV 19 breaks faster-whisper 1.2.1's decoder: =open()= lost =metadata_errors=).
+  Verbs: =captionTranscribe= (=<video>.whisper.json=, kept; =--force=t=), =captionFrames= (each deck frame
+  located by aligning the =\pnote=s with the transcript, difflib blocks of 3+ words, largest cluster kept,
+  a frame's end extended by its pnote's unmatched tail; with labels, a frame's words as said),
+  =captionVtt= (one-line cues of at most 50 characters, never across a frame, =NOTE <label>= per frame;
+  kept once written, =--force=t=), =captionEmbed= (=<video>-captioned.mp4=, =mov_text=, English, copied).
+  =audio/captionLexicon= ("heard = written", longest first; also Whisper's prompt), planted by =audioPlant=.
+- Tested on that document: 44:54 transcribed in 10:49 (4697 words); 43 of 49 frames located (the rest:
+  five video frames, the title page); 640 cues, ordered, none over 50 characters; the embedded stream
+  reads back as 640 cues. Not tested: GPU; another document; a video with no deck (=captionFrames= needs
+  =disposition.gened=, so =captionVtt= does too).
+- Open: =whisper-sbom.pcs= into =setup.py='s scripts (=pypiProc.sh=), and the release: until then the
+  dev venv's =lcntAudio-seed.cs= is the Nov 30 copy, without the caption verbs.
+
 ** -
 
 * Stage 5: Adjustments based on usage

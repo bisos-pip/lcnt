@@ -120,7 +120,8 @@ The environment decides what is installed: Container (PDF and the reveal HTML; d
 VM (adds audio), Box (adds video recording and editing). It is detected with =systemd-detect-virt=;
 override it with =LCNT_MM_ENV=Container|VM|Box=. =lcntMultiMedia-assemble.cs -i environment= reports it
 and =-i toolchainCheck= verifies it (and that lcntCore is complete, which it never installs).
-The OBS profile and websocket, aeneas, whisper and subed are not done.
+The OBS profile and websocket, aeneas and subed are not done; Whisper (for captions) is
+=whisper-sbom.pcs=, under Narration Audio below.
 
 reveal.js comes from the nested =revealJs-sbom.pcs= (it replaced =lcaJsRevealBinsPrep.sh=): reveal.js,
 reveal.js-plugins and reveal.js-menu at the versions pinned in =lcntMultiMediaInfo.py=, global under
@@ -177,7 +178,7 @@ and a relative link selects what plays:
 =lcntProc.sh -i audioBuild= runs only the audio. By hand:
 
 #+begin_src bash
-lcntAudio-seed.cs -i audioPlant .      # in the document: audio/audioProc.spcs, .gitignore, ttsLexicon
+lcntAudio-seed.cs -i audioPlant .      # in the document: audio/audioProc.spcs, .gitignore, ttsLexicon, captionLexicon
 cd audio
 ./audioProc.spcs -i audioBuild         # all of it, incrementally; ends "audioBuild: ok|fail ..."
 ./audioProc.spcs -i narrationList      # deck frames, words, estimated time
@@ -195,6 +196,22 @@ is reported stale. =ttsLexicon= holds how to say names (=term = spoken=). Piper 
 (public-domain recordings only) are installed by =piperTts-sbom.pcs=; the facts are in =lcntTtsInfo.py=.
 git keeps the recordings and the =<label>.mp3= links; a release copies what plays. =audioProc.spcs=
 replaces the Bash =mmUniteAudio.sh=, now obsolete.
+
+Captions of a video of the deck (a recording of the Reveal deck playing) are what was actually said,
+transcribed by Whisper; the =\pnote=s only locate each frame in it:
+
+#+begin_src bash
+whisper-sbom.pcs -i sbom_fullUpdate    # once: faster-whisper (isolated venv) and the large-v3 model
+cd audio
+./audioProc.spcs -i captionTranscribe ../video/<video>.mp4   # <video>.whisper.json (minutes, CPU)
+./audioProc.spcs -i captionFrames ../video/<video>.mp4       # each frame's start; with labels, its words
+./audioProc.spcs -i captionVtt ../video/<video>.mp4          # <video>.vtt, one-line cues per frame
+./audioProc.spcs -i captionEmbed ../video/<video>.mp4        # <video>-captioned.mp4, soft subtitles
+#+end_src
+
+=captionLexicon= writes Whisper's words as they should be (=heard = written=) and is its vocabulary.
+A =.vtt= once written is kept (edit it in subed); =--force=t= redoes it. The facts are in
+=lcntWhisperInfo.py=; aeneas is no longer used.
 
 * Part of BISOS and ByStar --- ByStar Internet Services Operating System
 

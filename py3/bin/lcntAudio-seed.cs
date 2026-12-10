@@ -52,7 +52,8 @@ csInfo['cmndParts'] = 'IcmCmndParts[common] IcmCmndParts[param]'
 """ #+begin_org
 * [[elisp:(org-cycle)][| ~Description~ |]] :: Planted as <docDir>/audio/audioProc.spcs
 =lcntAudio-seed.cs -i audioPlant <docDir>= plants it. The audio directory is the plant's own directory and the
-document is its parent; the commands are in bisos.lcnt.lcntAudio_csu, the library in lcntAudio_seedInfo.
+document is its parent; the commands are in bisos.lcnt.lcntAudio_csu, the library in lcntAudio_seedInfo; the
+caption commands (a video of the deck, by Whisper) in bisos.lcnt.lcntCaption_csu.
 Replaces, for new documents, the Bash ICM =audio/mmUniteAudio.sh= (seed =/bisos/core/lcnt/bin/seedAudioProc.sh=),
 which records straight into <label>.wav.
 ** Status: In development
@@ -84,6 +85,7 @@ if seedsLib.seededCsxuInfo.plantOfThisSeed is not None:
 (setq  b:py:cs:csuList
   (list
    "bisos.lcnt.lcntAudio_csu"
+   "bisos.lcnt.lcntCaption_csu"
    "plantedCsu"
  ))
 #+END_SRC
@@ -95,9 +97,11 @@ if seedsLib.seededCsxuInfo.plantOfThisSeed is not None:
 #+end_org """
 
 from bisos.lcnt import lcntAudio_csu
+from bisos.lcnt import lcntCaption_csu
 
 csuList = [
     'bisos.lcnt.lcntAudio_csu',
+    'bisos.lcnt.lcntCaption_csu',
     'plantedCsu',
 ]
 
@@ -140,6 +144,8 @@ class examples(cs.Cmnd):
         cs.examples.myName(cs.G.icmMyName(), cs.G.icmMyFullName())
         cs.examples.commonBrief()
         lcntAudio_csu.examples_csu(planted=seedsLib.seededCsxuInfo.plantOfThisSeed is not None)
+        if seedsLib.seededCsxuInfo.plantOfThisSeed is not None:
+            lcntCaption_csu.examples_csu()
         return(cmndOutcome)
 
 
