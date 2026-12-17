@@ -213,6 +213,18 @@ cd audio
 A =.vtt= once written is kept (edit it in subed); =--force=t= redoes it. The facts are in
 =lcntWhisperInfo.py=; aeneas is no longer used.
 
+* A Sound Track Across Slides: RevealAudioSpanSlides
+
+=revealAudioSpanSlides/= in this repository is a separate package, under the MIT licence (not this
+repository's AGPL): a reveal.js plugin that plays a sound track continuously across a span of slides,
+superimposed on the per-slide voice-overs. Music or a narration across slides alike; the plugin does
+not know which. It is independent of LCNT: three HTML attributes on each slide of a span
+(=data-audio-span=, =data-audio-span-src=, =data-audio-span-start=). See its =README.md=, its =demo/=
+and its headless test (=test/run.sh=). Not yet published on npm.
+
+The LCNT side, which writes those attributes from a frame's =:audioSpan= and computes the start times
+from the frames' =.length=, is specified in AI-WorkPlan.org (Stage 7) and not yet built.
+
 * Part of BISOS and ByStar --- ByStar Internet Services Operating System
 
 Layered on top of Debian, *BISOS*: (By* Internet Services Operating System) is a

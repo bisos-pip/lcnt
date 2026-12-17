@@ -1,0 +1,288 @@
+#    -*- mode: org -*-
+
+
+Archived entries from file /bxRepos/bisos-pip/lcnt/AI-WorkPlan.org
+
+
+* TODO [#A] <<2.1>> Plan for Creation the lcntCore-{assemble.cs,cbs.pcs,sbom.pcs} files and
+:PROPERTIES:
+:ARCHIVE_TIME: 2026-12-17 Thu 01:49
+:ARCHIVE_FILE: /bxRepos/bisos-pip/lcnt/AI-WorkPlan.org
+:ARCHIVE_OLPATH: Stage 2 TODOs  -- In Progress
+:ARCHIVE_CATEGORY: AI-WorkPlan
+:ARCHIVE_TODO: TODO
+:END:
+assocaited CBM sys/cbm/collective/induct/lcntCore
+SCHEDULED: <2026-11-11 Wed 21:04>
+:PROPERTIES:
+:ORIGIN: Mohsen
+:IMPORTANCE: Medium
+:REPO: this
+:BASE: this
+:FOUND: <2026-11-11 Wed 21:04>
+:END:
+Use the manual instructions at /bisos/panels/bisos-apps/lcnt/lcntFoundations
+Describe detail of how this will be done.
+----- Results: ------
+2026-11-11 Plan (nothing implemented; decisions by the user the same day):
+
+Scope: Stage 2 is the /core/ of the panel's "Usual set up", step 1 (=bisosLcntSetup.sh -i
+bisosLcntBinsPrep=):
+the LaTeX toolchain, the Persian fonts and the PDF viewer. Steps 2 to 6 (the =pip_lcntBases= BPO,
+=/de/sys/lcnt=, =/lcnt=) are Stage 3.
+
+Decisions:
+- Use the existing scripts: =lcaLaTexBinsPrep.sh -i fullUpdate= and =-i extraInstall= are called, not
+  reproduced as apt lists.
+- Fonts: =buePersian.sh= was transitioned in 2026 to =/bisos/core/bsip/bin/rawBisos-fonts-sbom.pcs= (apt
+  =fonts-farsiweb= etc., plus =persianFontPkgs= and =fontXbZarInstall= funcs). =lcntCore-sbom.pcs=
+  nests it
+  (=sbomsList=); =buePersian.sh= is not called.
+- Audio/video (=lca*BinsPrep.sh=: Aeneas, OBS, whisper, media) is not core: a later, separate CBM
+  =lcntMultiMedia= (new Stage). Core is LaTeX, fonts and the viewer only.
+- Acroread is dropped: Adobe ended Acrobat Reader for Linux in 2013 (last was 9.5.5, 32-bit, not in
+  Debian
+  12 or 13); =rawBisos-sbom.pcs= has =ap("evince")=. =nlcAcroreadBinsPrep.sh= is not called.
+- =py3/setup.py= needs no hand-edit: its =scripts= dblock lists the stale
+  =bin/beamerExternalExtensions.251130=
+  (the file is now =.py=); regenerating it with =bx-dblock -i dblockUpdateFiles setup.py= (or
+  =pypiProc.sh
+  -i artifactsUpdate=) drops it and unblocks the editable install.
+
+Files (all in =py3/bin/=, COMEEGA dblock headers, modelled on =bisos-pip/vscodeClaude=):
+1. =lcntCore-sbom.pcs= --- =pkgsSeed.setup()= with
+   =sbomsList=[sbom("/bisos/core/bsip/bin/rawBisos-fonts-sbom.pcs")]=
+   (the nesting under test) and the LaTeX steps as funcs that run =lcaLaTexBinsPrep.sh -i fullUpdate= and
+   =-i extraInstall= (both need root).
+2. =lcntCore-assemble.cs= --- what is not packages: a check of the toolchain (=xelatex=, =hevea=, a
+   Persian
+   font via =fc-list=, =evince=), failing loudly.
+3. =lcntCore-cbs.pcs= --- =cba_seed.setup(seedType="induct", sbom="lcntCore-sbom.pcs",
+   assemble="lcntCore-assemble.cs")=; verifies itself, since neither =g_csMain= nor the walker
+   reports failure.
+4. The leaf =sys/cbm/collective/induct/lcntCore/= in the =bro_rawBisos= tree: =cbmProc.spcs=
+   (=capabilityName="lcntCore"=, =cbsSpec= absolute to =lcntCore-cbs.pcs=), =cbmProc.control= =
+   =available=,
+   empty =cbmProc.status=. The empty =induct/lcnt/README.org= stays (user may remove it).
+5. =setup.py= dblock regeneration (above), then =pypiProc.sh -i pkgReInstall edit= into =dev-bisos3=.
+
+Test (for [[2.2]]), at =/bisos/git/bxRepos/bxlcnt/facilities/contentProductionExample/=:
+- Nesting: =lcntCore-sbom.pcs= lists/plans the nested fonts sbom's packages (read-only first).
+- Gate: =cbm_materialize= with =control=available= must skip; with =enabled= it runs the CBS.
+- Idempotence: materialize twice; the second changes nothing.
+- Result: =lcntProc.sh -p extent="build+view" -i lcntBuild cur= builds the example.
+- Needs sudo and apt: the real run is done on this host (a privileged container; sudo and apt are allowed
+  and nothing here prohibits LCNT).
+- =/de/sys/lcnt= and =/lcnt= are Stage 3 (lcntBases); the example is expected to build without them.
+  If it
+  does not, that is a finding to record, not a reason to pull Stage 3 in.
+
+
+* TODO [#A] <<2.2>> Implement based on [[2.1]]
+SCHEDULED: <2026-11-11 Wed 21:04>
+:PROPERTIES:
+:ORIGIN: Mohsen
+:IMPORTANCE: Medium
+:REPO: this
+:BASE: this
+:FOUND: <2026-11-11 Wed 21:04>
+:ARCHIVE_TIME: 2026-12-17 Thu 01:49
+:ARCHIVE_FILE: /bxRepos/bisos-pip/lcnt/AI-WorkPlan.org
+:ARCHIVE_OLPATH: Stage 2 TODOs  -- In Progress
+:ARCHIVE_CATEGORY: AI-WorkPlan
+:ARCHIVE_TODO: TODO
+:END:
+The implementation is to be tested at: /bisos/git/bxRepos/bxlcnt/facilities/contentProductionExample/
+----- Results: ------
+2026-11-11 Implemented per [[2.1]] and tested on this host (Debian 13, privileged container, sudo
+and apt).
+
+Done (all in =py3/bin/=, uncommitted):
+- =lcntCore-sbom.pcs= --- pseudo-packages =lcntAptUpdate=, =lcntLatexFullUpdate= and
+  =lcntLatexExtraInstall=
+  (they call =lcaLaTexBinsPrep.sh -i fullUpdate= and =-i extraInstall=), =evince=, and the nested
+  =rawBisos-fonts-sbom.pcs= through =sbomsList=. The =apt-get update= was added: the first run of the
+  script 404ed on a stale debian-security index.
+- =lcntCore-assemble.cs= --- =toolchainCheck= (=fullUpdate= calls it): =xelatex=, =pdflatex=, =hevea=,
+  =evince=, =beamer.cls=, =arabxetex.sty= and the font "XB Zar" must be there, else it fails loudly.
+  Generated from =prometheus-assemble.cs=; pyflakes shows only the model's usual unused-import warnings.
+- =lcntCore-cbs.pcs= (=seedType="induct"=) and =cbmProc-lcntCore.spcs= (the pointer, absolute =cbsSpec=).
+- The leaf =sys/cbm/collective/induct/lcntCore/= in =bro_rawBisosPlatform= (=cbmProc.spcs=, =.control=,
+  =.status=), now =enabled= on this host. =induct/lcnt/README.org= was left as is.
+- =py3/setup.py= regenerated with =bx-dblock -p emacsSocket=... -i dblockUpdateFiles setup.py= (the Emacs
+  of this session): the stale =beamerExternalExtensions.251130= is gone, the four new files are in, and
+  =bisos.capability= and =bisos.sbom= are now in =requires=. =bisos.lcnt= is now editable in =dev-bisos3=
+  (one of the four non-installing packages is fixed; =pycs=, =qmailSvc=, =gnome= remain). devbin
+  links made.
+- Nesting works: =lcntCore-sbom.pcs -i sbomSpecs_list= lists the fonts sbom, and a real run executed it
+  (apt fonts and the =persianFontPkgs= and =fontXbZarInstall= funcs).
+
+Tested:
+- Gate: =control=available= skipped with a status line; =enabled= ran the CBS.
+- Real run 1 (about 9 minutes): texlive-full (4.5 GB), hevea, evince and the rest installed;
+  =toolchainCheck= complete. Run 2 (35 s): nothing installed, same result: idempotent.
+- Example: =/bisos/git/bxRepos/bxlcnt/facilities/contentProductionExample/= built with the seed directly
+  (=seedLcntProc.sh -l ./lcntProc.sh -p extent=build -i lcntBuild ./LCNT-INFO/Builds/presPdf=, 17 s,
+  rc 0):
+  a valid beamer PDF (=pdfinfo=: xdvipdfmx) in =Results/=. =/de/sys/lcnt= was not needed, as expected.
+
+Found (the CBM reported =ran: cbs_materialize ok= for all of these; only =toolchainCheck= caught them):
+- The font "XB Zar" came from the =rePublication/fonts= clone, which did not exist: the fonts sbom's
+  unzip
+  failed (exit 9) and the first example build died in fontspec ("The font XB Zar cannot be found").
+  I cloned
+  =https://github.com/rePublication/fonts= to =/bisos/git/auth/bxRepos/rePublication/fonts=,
+  re-materialized,
+  and the font was there. That repo is not in =bxRepos-gitist.pcs=: it needs a place there, or the
+  fonts sbom
+  needs to fetch it. [[https://github.com/rePublication/fonts]] is public.
+- =lcaLaTexBinsPrep.sh -i fullUpdate= installs everything and exits 1 on every run (not diagnosed).
+  =-i extraInstall= tries packages that no longer exist in Debian 13: arabtex, lgrind (no package),
+  latex-beamer, tex4ht, transfig (no candidate); texlive-full covers them. The legacy script is in the
+  =bisos/lcnt= repo, untouched.
+- =contentProductionExample/lcntProc.sh= execs =/opt/public/osmt/bin/seedLcntProc.sh=, which does
+  not exist
+  (rc 127); the dblock is stale (=bxlcnt= repo, not touched). The seed is
+  =/bisos/core/lcnt/bin/seedLcntProc.sh=.
+- Non-fatal in the build: =/lcnt/outputs/all/lists/nuBaseDir= missing (lcntBases, Stage 3),
+  =LCNT-INFO/Releases/cur= missing, and the dblock pass skipped for lack of an Emacs server socket
+  (=bx-dblock= needs =-p emacsSocket=).
+- The build left untracked outputs in the example (=Results/=, =curBuild=, =*.vrb=, =*.aux=, ...): clean
+  with =lcntProc.sh -i fullClean= or leave out of the commit.
+
+Not done: audio/video (a later =lcntMultiMedia=); the blee panel; a rawBisos VM run (this host
+already had
+LCNT scripts); the three uninstallable packages.
+
+* TODO [#A] <<3.1>> Plan for Creation of the lcntBases-{assemble.cs,cbs.pcs,sbom.pcs} files and
+:PROPERTIES:
+:ARCHIVE_TIME: 2026-12-17 Thu 01:51
+:ARCHIVE_FILE: /bxRepos/bisos-pip/lcnt/AI-WorkPlan.org
+:ARCHIVE_OLPATH: Stage 3 TODOs  -- In Progress
+:ARCHIVE_CATEGORY: AI-WorkPlan
+:ARCHIVE_TODO: TODO
+:END:
+assocaited CBM sys/cbm/collective/induct/lcntBases
+SCHEDULED: <2026-11-11 Wed 21:04>
+:PROPERTIES:
+:ORIGIN: Mohsen
+:IMPORTANCE: Medium
+:REPO: this
+:BASE: this
+:FOUND: <2026-11-11 Wed 21:04>
+:END:
+Use the manual instructions at /bisos/panels/bisos-apps/lcnt/lcntFoundations
+Describe detail of how this will be done.
+----- Results: ------
+2026-11-12 (plan only; nothing run, nothing changed on the host)
+
+*What the manual does.* The lcntFoundations panel lists six steps; the old script behind them is
+=bisosLcntSetup.sh -i lcntBasesFullSetup= (called by =bsipProvision.sh= line 188). It is three steps:
+- =lcntBaseBpoActivate=: =bpoActivate.sh -p bpoId=pip_lcntBases -i bpoActivate=.
+- =lcntBasesSetup=: makes =/de/sys/lcnt= (sudo mkdir, chown bisos), links =/lcnt= to it, then links
+  =bxdpt=, =BIB=, =CENTRAL=, =REGISTRY= and =outputs= from the bases BXO into =/de/sys/lcnt=.
+- =usgBposLcntBasesSetup=: links =lgpc= and =lgcc= of the user's lcntBases BPO (found through
+  =usgBpos.sh -i usgBpos_lcntBases_bxoPath=) into =/de/sys/lcnt=.
+Step 6 of the manual (the user links individual =pip_lcnt-s= under =lgpc=) is a content choice and
+stays manual.
+
+*What this host has (checked).*
+- =/de= holds only =run=; =/de/sys= and =/lcnt= do not exist.
+- =lcntBasesSetup= hardcodes the bases BXO =/bisos/git/bxRepos/bxlcnt/bro_lcntBases-rawBisos=. It is
+  not there: =bxlcnt= holds only =bxtex=, =facilities=, =overview=, =results=. No =lcntBases= repo is
+  under =bxRepos=, and none is in the gitist lists I searched.
+- No usgBpos tree exists (=curUsgBposBase/lcntBases= and its =bpoId= file are absent), so
+  =usgBposLcntBasesSetup= would assert-fail.
+- The lgpc content for the example is =mb-ephemera/pub-shuttle/pip_lcnt_bystarCommon/lcnt/lgpc/bystar=.
+  =mb-ephemera= is not a git repo here.
+- =bpoActivate.sh=, =usgBpos.sh= and =bisosCurrentsManage.sh= are installed.
+
+*Settled with the user, 2026-11-12.*
+- The bases BXO on rawBisos is =/bisos/git/bxRepos/bxlcnt/bro_lcntBases-rawBisos=, cloned by hand (it was
+  missing; AI-Outputs entry, with =rePublication/fonts=; both belong in =bxRepos-gitist.pcs=).
+  =bpoActivate.sh= and the usgBpos model are for the sited BISOS only; a switch to sited changes this.
+- =/de/sys/lcnt= is a real directory (as the old script makes it). =/lcnt= is a link to it: a convenient,
+  common shortcut. The assemble step links =lgpc= to the BXO's =lcnt/lgpc=. All needed =sudo= is allowed.
+- =var= and =outputs= are not created now. Evidence: =var= is a git-tracked symlink in the clone to
+  =/bisos/var/bpoId/pip_lcntBases= (dangling here); =/lcnt/outputs= is read only by the list,
+  bibliography and Plone3 tools (=nuBaseDir=, =plpc.bib=), not by a document build, and the Stage 2
+  example built without any =/de/sys/lcnt=. Revisit if a tool needs it.
+- The first examples are the three in the clone: =lcnt/lgpc/rawBisos/permanent/examples/=
+  =art-ltr-basic=, =artPres-ltr-basic=, =pres-basic=. =matoof-son-26= and =pub-shuttle= wait.
+
+*Plan (as Stage 2: a Python CBS verifies; the old script is not reused).*
+The old =lcntBasesSetup= cannot be called: it hardcodes the BXO path and makes =var= and =outputs=
+links; here the assemble step does the few links itself.
+- =lcntBases-sbom.pcs=: no packages (the toolchain is lcntCore's); its readme says so.
+- =lcntBases-assemble.cs=: =fullUpdate= does, idempotently:
+  1. =sudo mkdir -p /de/sys=, owned by =bisos:bisos=, group write; =mkdir -p /de/sys/lcnt=.
+  2. =sudo ln -s /de/sys/lcnt /lcnt= when =/lcnt= is absent; a =/lcnt= that is not that link fails.
+  3. In =/de/sys/lcnt=: =bxdpt BIB CENTRAL REGISTRY= to the same names in the BXO, and =lgpc= to
+     =lcnt/lgpc= of the BXO. Never a link inside the clone: it must stay clean.
+  =toolchainCheck= first requires lcntCore ("the LCNT toolchain is complete"), then that =/lcnt=
+  resolves to =/de/sys/lcnt=, that each link resolves to an existing directory in the BXO, and that
+  the BXO is a git clone with no change from the CBM. Each failure is named; none is hidden.
+- =lcntBases-cbs.pcs= (=seedType="induct"=) and =cbmProc-lcntBases.spcs=; the leaf
+  =sys/cbm/collective/induct/lcntBases=. setup.py regenerated through your Emacs; editable reinstall.
+- Tests here: gate (available skips, enabled runs); two runs (idempotent); the check failing for a
+  broken link and for a missing BXO; then a build of each of the three examples with =lcntProc.sh=
+  (or =seedLcntProc.sh= directly if the stub is stale), and the reveal HTML of =pres-basic=.
+- Not done in this stage: sited BISOS (the leaf stays =available= there), =lgcc= (absent from the
+  clone; reported, not required), =var=, =outputs=, =matoof-son-26=.
+
+
+* TODO [#A] <<3.2>> Implement based on [[3.1]]
+SCHEDULED: <2026-11-11 Wed 21:04>
+:PROPERTIES:
+:ORIGIN: Mohsen
+:IMPORTANCE: Medium
+:REPO: this
+:BASE: this
+:FOUND: <2026-11-11 Wed 21:04>
+:ARCHIVE_TIME: 2026-12-17 Thu 01:51
+:ARCHIVE_FILE: /bxRepos/bisos-pip/lcnt/AI-WorkPlan.org
+:ARCHIVE_OLPATH: Stage 3 TODOs  -- In Progress
+:ARCHIVE_CATEGORY: AI-WorkPlan
+:ARCHIVE_TODO: TODO
+:END:
+----- Results: ------
+2026-11-12 (implemented and tested; the article builds and the reveal build are NOT done)
+
+*Done.*
+- Files in =py3/bin/=: =lcntBases-{sbom.pcs,assemble.cs,cbs.pcs}=, =cbmProc-lcntBases.spcs=; and
+  =py3/bisos/lcnt/lcntBasesInfo.py= (pure facts: the BXO, the links, =linkState=). setup.py regenerated
+  through the session's Emacs; editable reinstall; devbin links; leaf planted at
+  =sys/cbm/collective/induct/lcntBases= (now =enabled=).
+- Materialized through the CBM (2.5 s): =sudo= made =/de/sys= (bisos:bisos, g+ws) and =/lcnt=; the
+  assemble step made =/de/sys/lcnt= and linked =bxdpt BIB CENTRAL REGISTRY lgpc= into the BXO.
+  =lgcc= is absent from the clone: reported, not required.
+
+*Tested.*
+- Gate: =available= skips with an audit line; =enabled= runs.
+- =toolchainCheck= before any setup failed loudly, naming all six missing items.
+- Second materialize: no sudo, no link made, "complete". The clone stayed clean (=git status= empty).
+- A removed link, a link to the wrong place, a missing BXO (=LCNT_BASES_BXO=), and a real directory where
+  a link goes: each named by the check; =fullUpdate= repaired the first two and refused to replace the
+  fourth.
+- =pres-basic= (copy in scratch): =lcntProc.sh -p extent=build -i lcntBuild cur= wrote a 4-page PDF
+  (=presPdf=; 16:9 page; Latin Modern fonts embedded).
+
+*Correction to 3.1.* I wrote that =/lcnt/outputs= is not used by a document build. It is: every
+=lcntProc.sh= run calls =lcntNuBaseVerifyAndFix= (=seedLcntProc.sh= line 150), which reports
+"PROBLEM: Missing /lcnt/outputs/all/lists/nuBaseDir" and then carries on. The build succeeds, so it is a
+warning, but it means =outputs= is read by builds. Not changed: the user's decision (no =var=/=outputs=)
+stands until they say otherwise.
+
+*Update, same day (user).* The user built all three examples and rebuilt =matoof-son-26= themselves.
+=art-ltr-basic= has a =/mode= problem, which the user has a fix for and has not applied; it, the stuck
+Emacs below and the stub noise are unrelated to the CBM goal. The user considers this a cut.
+
+*Not done by me (as of my run).*
+- =art-ltr-basic= and =artPres-ltr-basic= (article builds): both stalled at the dblock pass, in
+  =emacsclient -e (org-dblock-update-file-bx "articleEnFa.ttytex")= against the user's Emacs. After my
+  250 s timeouts that Emacs stopped answering =(emacs-pid)=. Likely a prompt or a long elisp wait there;
+  nothing else was sent to it. Retry once it responds.
+- The =pres-reveal= build of =pres-basic=: not tried (needs the same Emacs).
+- Also seen: =./lcntProc.sh: line 169: lcntAttrSource: unbound variable= in the example's stub (the
+  stubs are generated, in the bases repo; not touched).
+

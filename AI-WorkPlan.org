@@ -12,16 +12,19 @@
 
 ####+BEGIN: b:ai:workflow/driver
 *  [[elisp:(revert-buffer)][revert-buffer]] | [[elisp:(toggle-read-only)][read/wr]] | [[elisp:(show-all)][Show-All]]  [[elisp:(org-shifttab)][Overview]]  [[elisp:(progn (org-shifttab) (org-content))][Content]] | [[elisp:(delete-other-windows)][(1)]] | [[elisp:(progn (save-buffer) (kill-buffer))][S&Q]] [[elisp:(save-buffer)][Save]] [[elisp:(kill-buffer)][Quit]] [[elisp:(bury-buffer)][Bury]] [[elisp:(magit)][Magit]]
-*  [[elisp:(org-cycle)][AI Workflow Driver :: /bx- commands]]    *After |S|: submitted*
-  newStart :: [[elisp:(blee:bnsm:panel-goto "/bisos/panels/bisos-core/bisos-pip/bisos.aiActivity/newStart/_nodeBase_")][Panel]] | [[bashRun:vscodeClaude-assemble.cs -i fullCheck][setup-check]] | [[bashRun:vscodeClaude-assemble.cs -i fullUpdate][setup]] | [[elisp:(b:vscode/init)][partner-init]] | [[elisp:(b:vscode/partnerShow)][partner-show]] | [[aiActivity:session-start][session-start]]
-  VS Code  :: [[elisp:(b:vscode/fileOpen)][Visit]] | [[elisp:(b:vscode/rootOpen)][root-window]] | [[elisp:(b:vscode:claude/dispatch)][Transient]]
-  Session  :: [[elisp:(b:vscode:claude/sessionSelect)][select-session]] | [[aiActivity:session-start][session-start]] | [[aiActivity:session-report][session-report]]  *|S|*  [[aiActivity:S=session-start][session-start]]
-  Activity :: [[aiActivity:activity-reach][activity-reach]] | [[aiActivity:activity-report][activity-report]]  *|S|*  [[aiActivity:S=activity-reach][activity-reach]]
-  Read     :: [[aiActivity:status-read][status-read]] | [[aiActivity:archive-read][archive-read]] | [[aiActivity:ai-outputs][ai-outputs]]  *|S|*  [[aiActivity:S=status-read][status-read]] | [[aiActivity:S=archive-read][archive-read]] | [[aiActivity:S=ai-outputs][ai-outputs]]
-  Work     :: [[aiActivity:todo-do][todo-do]] | [[aiActivity:todo-done][todo-done]]  *|S|*  [[aiActivity:S=todo-do][todo-do]] | [[aiActivity:S=todo-done][todo-done]]
-  Record   :: [[aiActivity:status-update][status-update]] | [[aiActivity:archive-update][archive-update]]  *|S|*  [[aiActivity:S=status-update][status-update]] | [[aiActivity:S=archive-update][archive-update]]
-  Git      :: [[aiActivity:git-commit-msg][git-commit-msg]] | [[aiActivity:git-commit-walk][git-commit-walk]]  *|S|*  [[aiActivity:S=git-commit-msg][git-commit-msg]]
-  Close    :: [[aiActivity:git-uncommitted-list][git-uncommitted-list]] | [[aiActivity:session-verify][session-verify]]  *|S|*  [[aiActivity:S=git-uncommitted-list][git-uncommitted-list]] | [[aiActivity:S=session-verify][session-verify]]
+*  [[elisp:(org-cycle)][AI Workflow Driver]]  --  *$Emacs*  *^Bash*  /@VS Code/  #prompt-claude  _!submit-claude_
+  State     :: (Refresh, on the Info line, shows the session)
+  Info      :: *[[elisp:(b:ai:workflow/driver/refresh)][$Refresh]]* | *[[elisp:(blee:bnsm:panel-goto "/bisos/panels/bisos-core/bisos-pip/bisos.aiActivity/newStart/_nodeBase_")][$Panel]]* | *[[elisp:(b:vscode:claude/dispatch)][$Transient]]* | *[[elisp:(b:vscode/partnerShow)][$partner]]* | *[[file:/bisos/git/bxRepos/blee/vscode-claude/README.org][$vscode-claude-README]]* | *[[file:/bisos/git/bxRepos/bisos-pip/aiActivity/README.org][$aiActivity-README]]*
+  newStart  :: *[[bashRun:vscodeClaude-assemble.cs -i fullCheck][$setup-check]]* | *[[bashRun:vscodeClaude-assemble.cs -i fullUpdate][$setup]]* | *[[elisp:(b:vscode/init)][$partner-init]]* | [[aiActivity:session-start][#session-start]] | _[[aiActivity:S=session-start][!session-start]]_
+  VS Code   :: *[[bashRunHere:vscode.cs][^vscode.cs]]* | *[[bashRunHere:vscodeClaude.cs][^vscodeClaude.cs]]* | /[[elisp:(b:vscode/fileOpen)][@Visit]]/ | /[[elisp:(b:vscode/rootOpen)][@root-window]]/   <- Ctrl+K Ctrl+E
+  Session   :: *[[elisp:(b:vscode:claude/sessionSelect)][$select-session]]* | [[aiActivity:session-start][#session-start]] | [[aiActivity:session-report][#session-report]] | [[aiActivity:session-summary][#session-summary]] | _[[aiActivity:S=session-start][!session-start]]_
+  Activity  :: *[[bashRunHere:aiActivity.cs][^aiActivity.cs]]* | [[aiActivity:activity-reach][#activity-reach]] | [[aiActivity:activity-report][#activity-report]] | _[[aiActivity:S=activity-reach][!activity-reach]]_
+  Read      :: [[aiActivity:status-read][#status-read]] | [[aiActivity:archive-read][#archive-read]] | [[aiActivity:ai-outputs][#ai-outputs]] | _[[aiActivity:S=status-read][!status-read]]_ | _[[aiActivity:S=archive-read][!archive-read]]_ | _[[aiActivity:S=ai-outputs][!ai-outputs]]_
+  Work      :: [[aiActivity:todo-do][#todo-do]] | [[aiActivity:todo-done][#todo-done]] | _[[aiActivity:S=todo-do][!todo-do]]_ | _[[aiActivity:S=todo-done][!todo-done]]_ | *[[elisp:(b:ai:workflow/driver/aiOutputsVisit)][$Visit-AiOutputs]]*
+  Record    :: [[aiActivity:status-update][#status-update]] | [[aiActivity:archive-update][#archive-update]] | [[aiActivity:context-trim][#context-trim]] | _[[aiActivity:S=status-update][!status-update]]_ | _[[aiActivity:S=archive-update][!archive-update]]_
+  Git       :: [[aiActivity:git-uncommitted-list][#git-uncommitted-list]] | [[aiActivity:git-commit-msg][#git-commit-msg]] | _[[aiActivity:S=git-uncommitted-list][!git-uncommitted-list]]_ | _[[aiActivity:S=git-commit-msg][!git-commit-msg]]_
+  Close     :: [[aiActivity:session-verify][#session-verify]] | [[aiActivity:skills-improve][#skills-improve]] | _[[aiActivity:S=git-commit-walk][!git-commit-walk]]_ | _[[aiActivity:S=git-pull-list-add][!git-pull-list-add]]_
+  newResume :: *[[bashRun:git -C /bxRepos/blee-binders/evolution pull --rebase][$outputs-pull]]* | *[[elisp:(b:ai:workflow/driver/pullListVisit)][$pull-list]]* | *[[bashRun:pipPkgsStatus.cs -i pkgsStatus][$pipPkgsStatus]]* | [[aiActivity:newResume-confirm][#newResume-confirm]] | _[[aiActivity:S=newResume-confirm][!newResume-confirm]]_
 
 ####+END:
 
@@ -105,144 +108,9 @@ This stage is only for setting up the lcnt foundations not the lcnt bases (/de/l
 lcntBases are addressed in [[Stage 3]]
 
 
-* Stage 2 TODOs  -- In Progress
+* Stage 2 TODOs  -- Accomplished -- Archived.
 ** +
-** TODO [#A] <<2.1>> Plan for Creation the lcntCore-{assemble.cs,cbs.pcs,sbom.pcs} files and
-assocaited CBM sys/cbm/collective/induct/lcntCore
-SCHEDULED: <2026-11-11 Wed 21:04>
-:PROPERTIES:
-:ORIGIN: Mohsen
-:IMPORTANCE: Medium
-:REPO: this
-:BASE: this
-:FOUND: <2026-11-11 Wed 21:04>
-:END:
-Use the manual instructions at /bisos/panels/bisos-apps/lcnt/lcntFoundations
-Describe detail of how this will be done.
------ Results: ------
-2026-11-11 Plan (nothing implemented; decisions by the user the same day):
-
-Scope: Stage 2 is the /core/ of the panel's "Usual set up", step 1 (=bisosLcntSetup.sh -i
-bisosLcntBinsPrep=):
-the LaTeX toolchain, the Persian fonts and the PDF viewer. Steps 2 to 6 (the =pip_lcntBases= BPO,
-=/de/sys/lcnt=, =/lcnt=) are Stage 3.
-
-Decisions:
-- Use the existing scripts: =lcaLaTexBinsPrep.sh -i fullUpdate= and =-i extraInstall= are called, not
-  reproduced as apt lists.
-- Fonts: =buePersian.sh= was transitioned in 2026 to =/bisos/core/bsip/bin/rawBisos-fonts-sbom.pcs= (apt
-  =fonts-farsiweb= etc., plus =persianFontPkgs= and =fontXbZarInstall= funcs). =lcntCore-sbom.pcs=
-  nests it
-  (=sbomsList=); =buePersian.sh= is not called.
-- Audio/video (=lca*BinsPrep.sh=: Aeneas, OBS, whisper, media) is not core: a later, separate CBM
-  =lcntMultiMedia= (new Stage). Core is LaTeX, fonts and the viewer only.
-- Acroread is dropped: Adobe ended Acrobat Reader for Linux in 2013 (last was 9.5.5, 32-bit, not in
-  Debian
-  12 or 13); =rawBisos-sbom.pcs= has =ap("evince")=. =nlcAcroreadBinsPrep.sh= is not called.
-- =py3/setup.py= needs no hand-edit: its =scripts= dblock lists the stale
-  =bin/beamerExternalExtensions.251130=
-  (the file is now =.py=); regenerating it with =bx-dblock -i dblockUpdateFiles setup.py= (or
-  =pypiProc.sh
-  -i artifactsUpdate=) drops it and unblocks the editable install.
-
-Files (all in =py3/bin/=, COMEEGA dblock headers, modelled on =bisos-pip/vscodeClaude=):
-1. =lcntCore-sbom.pcs= --- =pkgsSeed.setup()= with
-   =sbomsList=[sbom("/bisos/core/bsip/bin/rawBisos-fonts-sbom.pcs")]=
-   (the nesting under test) and the LaTeX steps as funcs that run =lcaLaTexBinsPrep.sh -i fullUpdate= and
-   =-i extraInstall= (both need root).
-2. =lcntCore-assemble.cs= --- what is not packages: a check of the toolchain (=xelatex=, =hevea=, a
-   Persian
-   font via =fc-list=, =evince=), failing loudly.
-3. =lcntCore-cbs.pcs= --- =cba_seed.setup(seedType="induct", sbom="lcntCore-sbom.pcs",
-   assemble="lcntCore-assemble.cs")=; verifies itself, since neither =g_csMain= nor the walker
-   reports failure.
-4. The leaf =sys/cbm/collective/induct/lcntCore/= in the =bro_rawBisos= tree: =cbmProc.spcs=
-   (=capabilityName="lcntCore"=, =cbsSpec= absolute to =lcntCore-cbs.pcs=), =cbmProc.control= =
-   =available=,
-   empty =cbmProc.status=. The empty =induct/lcnt/README.org= stays (user may remove it).
-5. =setup.py= dblock regeneration (above), then =pypiProc.sh -i pkgReInstall edit= into =dev-bisos3=.
-
-Test (for [[2.2]]), at =/bisos/git/bxRepos/bxlcnt/facilities/contentProductionExample/=:
-- Nesting: =lcntCore-sbom.pcs= lists/plans the nested fonts sbom's packages (read-only first).
-- Gate: =cbm_materialize= with =control=available= must skip; with =enabled= it runs the CBS.
-- Idempotence: materialize twice; the second changes nothing.
-- Result: =lcntProc.sh -p extent="build+view" -i lcntBuild cur= builds the example.
-- Needs sudo and apt: the real run is done on this host (a privileged container; sudo and apt are allowed
-  and nothing here prohibits LCNT).
-- =/de/sys/lcnt= and =/lcnt= are Stage 3 (lcntBases); the example is expected to build without them.
-  If it
-  does not, that is a finding to record, not a reason to pull Stage 3 in.
-
-** TODO [#A] <<2.2>> Implement based on [[2.1]]
-SCHEDULED: <2026-11-11 Wed 21:04>
-:PROPERTIES:
-:ORIGIN: Mohsen
-:IMPORTANCE: Medium
-:REPO: this
-:BASE: this
-:FOUND: <2026-11-11 Wed 21:04>
-:END:
-The implementation is to be tested at: /bisos/git/bxRepos/bxlcnt/facilities/contentProductionExample/
------ Results: ------
-2026-11-11 Implemented per [[2.1]] and tested on this host (Debian 13, privileged container, sudo
-and apt).
-
-Done (all in =py3/bin/=, uncommitted):
-- =lcntCore-sbom.pcs= --- pseudo-packages =lcntAptUpdate=, =lcntLatexFullUpdate= and
-  =lcntLatexExtraInstall=
-  (they call =lcaLaTexBinsPrep.sh -i fullUpdate= and =-i extraInstall=), =evince=, and the nested
-  =rawBisos-fonts-sbom.pcs= through =sbomsList=. The =apt-get update= was added: the first run of the
-  script 404ed on a stale debian-security index.
-- =lcntCore-assemble.cs= --- =toolchainCheck= (=fullUpdate= calls it): =xelatex=, =pdflatex=, =hevea=,
-  =evince=, =beamer.cls=, =arabxetex.sty= and the font "XB Zar" must be there, else it fails loudly.
-  Generated from =prometheus-assemble.cs=; pyflakes shows only the model's usual unused-import warnings.
-- =lcntCore-cbs.pcs= (=seedType="induct"=) and =cbmProc-lcntCore.spcs= (the pointer, absolute =cbsSpec=).
-- The leaf =sys/cbm/collective/induct/lcntCore/= in =bro_rawBisosPlatform= (=cbmProc.spcs=, =.control=,
-  =.status=), now =enabled= on this host. =induct/lcnt/README.org= was left as is.
-- =py3/setup.py= regenerated with =bx-dblock -p emacsSocket=... -i dblockUpdateFiles setup.py= (the Emacs
-  of this session): the stale =beamerExternalExtensions.251130= is gone, the four new files are in, and
-  =bisos.capability= and =bisos.sbom= are now in =requires=. =bisos.lcnt= is now editable in =dev-bisos3=
-  (one of the four non-installing packages is fixed; =pycs=, =qmailSvc=, =gnome= remain). devbin
-  links made.
-- Nesting works: =lcntCore-sbom.pcs -i sbomSpecs_list= lists the fonts sbom, and a real run executed it
-  (apt fonts and the =persianFontPkgs= and =fontXbZarInstall= funcs).
-
-Tested:
-- Gate: =control=available= skipped with a status line; =enabled= ran the CBS.
-- Real run 1 (about 9 minutes): texlive-full (4.5 GB), hevea, evince and the rest installed;
-  =toolchainCheck= complete. Run 2 (35 s): nothing installed, same result: idempotent.
-- Example: =/bisos/git/bxRepos/bxlcnt/facilities/contentProductionExample/= built with the seed directly
-  (=seedLcntProc.sh -l ./lcntProc.sh -p extent=build -i lcntBuild ./LCNT-INFO/Builds/presPdf=, 17 s,
-  rc 0):
-  a valid beamer PDF (=pdfinfo=: xdvipdfmx) in =Results/=. =/de/sys/lcnt= was not needed, as expected.
-
-Found (the CBM reported =ran: cbs_materialize ok= for all of these; only =toolchainCheck= caught them):
-- The font "XB Zar" came from the =rePublication/fonts= clone, which did not exist: the fonts sbom's
-  unzip
-  failed (exit 9) and the first example build died in fontspec ("The font XB Zar cannot be found").
-  I cloned
-  =https://github.com/rePublication/fonts= to =/bisos/git/auth/bxRepos/rePublication/fonts=,
-  re-materialized,
-  and the font was there. That repo is not in =bxRepos-gitist.pcs=: it needs a place there, or the
-  fonts sbom
-  needs to fetch it. [[https://github.com/rePublication/fonts]] is public.
-- =lcaLaTexBinsPrep.sh -i fullUpdate= installs everything and exits 1 on every run (not diagnosed).
-  =-i extraInstall= tries packages that no longer exist in Debian 13: arabtex, lgrind (no package),
-  latex-beamer, tex4ht, transfig (no candidate); texlive-full covers them. The legacy script is in the
-  =bisos/lcnt= repo, untouched.
-- =contentProductionExample/lcntProc.sh= execs =/opt/public/osmt/bin/seedLcntProc.sh=, which does
-  not exist
-  (rc 127); the dblock is stale (=bxlcnt= repo, not touched). The seed is
-  =/bisos/core/lcnt/bin/seedLcntProc.sh=.
-- Non-fatal in the build: =/lcnt/outputs/all/lists/nuBaseDir= missing (lcntBases, Stage 3),
-  =LCNT-INFO/Releases/cur= missing, and the dblock pass skipped for lack of an Emacs server socket
-  (=bx-dblock= needs =-p emacsSocket=).
-- The build left untracked outputs in the example (=Results/=, =curBuild=, =*.vrb=, =*.aux=, ...): clean
-  with =lcntProc.sh -i fullClean= or leave out of the commit.
-
-Not done: audio/video (a later =lcntMultiMedia=); the blee panel; a rawBisos VM run (this host
-already had
-LCNT scripts); the three uninstallable packages.
+** Archived History. 2.1 and 2.2  Were accomplished and archived.
 ** -
 
 
@@ -270,125 +138,7 @@ The lcntCore is addressed  at [[Stage 2]]
 
 * Stage 3 TODOs  -- In Progress
 ** +
-** TODO [#A] <<3.1>> Plan for Creation of the lcntBases-{assemble.cs,cbs.pcs,sbom.pcs} files and
-assocaited CBM sys/cbm/collective/induct/lcntBases
-SCHEDULED: <2026-11-11 Wed 21:04>
-:PROPERTIES:
-:ORIGIN: Mohsen
-:IMPORTANCE: Medium
-:REPO: this
-:BASE: this
-:FOUND: <2026-11-11 Wed 21:04>
-:END:
-Use the manual instructions at /bisos/panels/bisos-apps/lcnt/lcntFoundations
-Describe detail of how this will be done.
------ Results: ------
-2026-11-12 (plan only; nothing run, nothing changed on the host)
-
-*What the manual does.* The lcntFoundations panel lists six steps; the old script behind them is
-=bisosLcntSetup.sh -i lcntBasesFullSetup= (called by =bsipProvision.sh= line 188). It is three steps:
-- =lcntBaseBpoActivate=: =bpoActivate.sh -p bpoId=pip_lcntBases -i bpoActivate=.
-- =lcntBasesSetup=: makes =/de/sys/lcnt= (sudo mkdir, chown bisos), links =/lcnt= to it, then links
-  =bxdpt=, =BIB=, =CENTRAL=, =REGISTRY= and =outputs= from the bases BXO into =/de/sys/lcnt=.
-- =usgBposLcntBasesSetup=: links =lgpc= and =lgcc= of the user's lcntBases BPO (found through
-  =usgBpos.sh -i usgBpos_lcntBases_bxoPath=) into =/de/sys/lcnt=.
-Step 6 of the manual (the user links individual =pip_lcnt-s= under =lgpc=) is a content choice and
-stays manual.
-
-*What this host has (checked).*
-- =/de= holds only =run=; =/de/sys= and =/lcnt= do not exist.
-- =lcntBasesSetup= hardcodes the bases BXO =/bisos/git/bxRepos/bxlcnt/bro_lcntBases-rawBisos=. It is
-  not there: =bxlcnt= holds only =bxtex=, =facilities=, =overview=, =results=. No =lcntBases= repo is
-  under =bxRepos=, and none is in the gitist lists I searched.
-- No usgBpos tree exists (=curUsgBposBase/lcntBases= and its =bpoId= file are absent), so
-  =usgBposLcntBasesSetup= would assert-fail.
-- The lgpc content for the example is =mb-ephemera/pub-shuttle/pip_lcnt_bystarCommon/lcnt/lgpc/bystar=.
-  =mb-ephemera= is not a git repo here.
-- =bpoActivate.sh=, =usgBpos.sh= and =bisosCurrentsManage.sh= are installed.
-
-*Settled with the user, 2026-11-12.*
-- The bases BXO on rawBisos is =/bisos/git/bxRepos/bxlcnt/bro_lcntBases-rawBisos=, cloned by hand (it was
-  missing; AI-Outputs entry, with =rePublication/fonts=; both belong in =bxRepos-gitist.pcs=).
-  =bpoActivate.sh= and the usgBpos model are for the sited BISOS only; a switch to sited changes this.
-- =/de/sys/lcnt= is a real directory (as the old script makes it). =/lcnt= is a link to it: a convenient,
-  common shortcut. The assemble step links =lgpc= to the BXO's =lcnt/lgpc=. All needed =sudo= is allowed.
-- =var= and =outputs= are not created now. Evidence: =var= is a git-tracked symlink in the clone to
-  =/bisos/var/bpoId/pip_lcntBases= (dangling here); =/lcnt/outputs= is read only by the list,
-  bibliography and Plone3 tools (=nuBaseDir=, =plpc.bib=), not by a document build, and the Stage 2
-  example built without any =/de/sys/lcnt=. Revisit if a tool needs it.
-- The first examples are the three in the clone: =lcnt/lgpc/rawBisos/permanent/examples/=
-  =art-ltr-basic=, =artPres-ltr-basic=, =pres-basic=. =matoof-son-26= and =pub-shuttle= wait.
-
-*Plan (as Stage 2: a Python CBS verifies; the old script is not reused).*
-The old =lcntBasesSetup= cannot be called: it hardcodes the BXO path and makes =var= and =outputs=
-links; here the assemble step does the few links itself.
-- =lcntBases-sbom.pcs=: no packages (the toolchain is lcntCore's); its readme says so.
-- =lcntBases-assemble.cs=: =fullUpdate= does, idempotently:
-  1. =sudo mkdir -p /de/sys=, owned by =bisos:bisos=, group write; =mkdir -p /de/sys/lcnt=.
-  2. =sudo ln -s /de/sys/lcnt /lcnt= when =/lcnt= is absent; a =/lcnt= that is not that link fails.
-  3. In =/de/sys/lcnt=: =bxdpt BIB CENTRAL REGISTRY= to the same names in the BXO, and =lgpc= to
-     =lcnt/lgpc= of the BXO. Never a link inside the clone: it must stay clean.
-  =toolchainCheck= first requires lcntCore ("the LCNT toolchain is complete"), then that =/lcnt=
-  resolves to =/de/sys/lcnt=, that each link resolves to an existing directory in the BXO, and that
-  the BXO is a git clone with no change from the CBM. Each failure is named; none is hidden.
-- =lcntBases-cbs.pcs= (=seedType="induct"=) and =cbmProc-lcntBases.spcs=; the leaf
-  =sys/cbm/collective/induct/lcntBases=. setup.py regenerated through your Emacs; editable reinstall.
-- Tests here: gate (available skips, enabled runs); two runs (idempotent); the check failing for a
-  broken link and for a missing BXO; then a build of each of the three examples with =lcntProc.sh=
-  (or =seedLcntProc.sh= directly if the stub is stale), and the reveal HTML of =pres-basic=.
-- Not done in this stage: sited BISOS (the leaf stays =available= there), =lgcc= (absent from the
-  clone; reported, not required), =var=, =outputs=, =matoof-son-26=.
-
-** TODO [#A] <<3.2>> Implement based on [[3.1]]
-SCHEDULED: <2026-11-11 Wed 21:04>
-:PROPERTIES:
-:ORIGIN: Mohsen
-:IMPORTANCE: Medium
-:REPO: this
-:BASE: this
-:FOUND: <2026-11-11 Wed 21:04>
-:END:
------ Results: ------
-2026-11-12 (implemented and tested; the article builds and the reveal build are NOT done)
-
-*Done.*
-- Files in =py3/bin/=: =lcntBases-{sbom.pcs,assemble.cs,cbs.pcs}=, =cbmProc-lcntBases.spcs=; and
-  =py3/bisos/lcnt/lcntBasesInfo.py= (pure facts: the BXO, the links, =linkState=). setup.py regenerated
-  through the session's Emacs; editable reinstall; devbin links; leaf planted at
-  =sys/cbm/collective/induct/lcntBases= (now =enabled=).
-- Materialized through the CBM (2.5 s): =sudo= made =/de/sys= (bisos:bisos, g+ws) and =/lcnt=; the
-  assemble step made =/de/sys/lcnt= and linked =bxdpt BIB CENTRAL REGISTRY lgpc= into the BXO.
-  =lgcc= is absent from the clone: reported, not required.
-
-*Tested.*
-- Gate: =available= skips with an audit line; =enabled= runs.
-- =toolchainCheck= before any setup failed loudly, naming all six missing items.
-- Second materialize: no sudo, no link made, "complete". The clone stayed clean (=git status= empty).
-- A removed link, a link to the wrong place, a missing BXO (=LCNT_BASES_BXO=), and a real directory where
-  a link goes: each named by the check; =fullUpdate= repaired the first two and refused to replace the
-  fourth.
-- =pres-basic= (copy in scratch): =lcntProc.sh -p extent=build -i lcntBuild cur= wrote a 4-page PDF
-  (=presPdf=; 16:9 page; Latin Modern fonts embedded).
-
-*Correction to 3.1.* I wrote that =/lcnt/outputs= is not used by a document build. It is: every
-=lcntProc.sh= run calls =lcntNuBaseVerifyAndFix= (=seedLcntProc.sh= line 150), which reports
-"PROBLEM: Missing /lcnt/outputs/all/lists/nuBaseDir" and then carries on. The build succeeds, so it is a
-warning, but it means =outputs= is read by builds. Not changed: the user's decision (no =var=/=outputs=)
-stands until they say otherwise.
-
-*Update, same day (user).* The user built all three examples and rebuilt =matoof-son-26= themselves.
-=art-ltr-basic= has a =/mode= problem, which the user has a fix for and has not applied; it, the stuck
-Emacs below and the stub noise are unrelated to the CBM goal. The user considers this a cut.
-
-*Not done by me (as of my run).*
-- =art-ltr-basic= and =artPres-ltr-basic= (article builds): both stalled at the dblock pass, in
-  =emacsclient -e (org-dblock-update-file-bx "articleEnFa.ttytex")= against the user's Emacs. After my
-  250 s timeouts that Emacs stopped answering =(emacs-pid)=. Likely a prompt or a long elisp wait there;
-  nothing else was sent to it. Retry once it responds.
-- The =pres-reveal= build of =pres-basic=: not tried (needs the same Emacs).
-- Also seen: =./lcntProc.sh: line 169: lcntAttrSource: unbound variable= in the example's stub (the
-  stubs are generated, in the bases repo; not touched).
-
+** History: 3.1 and 3.2 -- Accomplished and Archived.
 ** -
 
 
@@ -444,18 +194,18 @@ The pipeline that the panel describes:
 : Verification: file.mp4 --whisper--> file.whisper ; wdiff file.narration file.whisper
 : Builds: ./LCNT-INFO/Builds/reveal and reveal-captioned (whenNotCaptioned / whenCaptioned)
 
-| Piece                 | Where it is today                           | State on Debian 13            |
-|-----------------------+---------------------------------------------+-------------------------------|
+| Piece                 | Where it is today                       | State on Debian 13            |
+|-----------------------+-----------------------------------------+-------------------------------|
 | Audio tools           | =lcaAudioVideoBinsPrep.sh=, =mmBinsPrep.sh= | legacy lists, unchecked       |
-| Video tools           | =lcaAudioVideoBinsPrep.sh=                  | legacy list, unchecked        |
-| OBS, v4l2loopback     | =lcaObsStudioBinsPrep.sh=                   | legacy; DKMS needs headers    |
+| Video tools           | =lcaAudioVideoBinsPrep.sh=                | legacy list, unchecked        |
+| OBS, v4l2loopback     | =lcaObsStudioBinsPrep.sh=                 | legacy; DKMS needs headers    |
 | Aeneas (alignment)    | =lcaPy3AeneasBinsPrep.sh=, =subed-sbom.cs=  | Python 3.13 build: risk       |
 | Whisper               | =whisper-binsPrep.cs=, =-libsPrep.cs=       | two near-copies; torch is big |
-| subed, wdiff, mpv     | =subed-sbom.cs= (a =.cs=, not =.pcs=)       | subed is a fork in forked/    |
-| Playwright            | =playwright-sbom.pcs=                       | in use by crawl4ai            |
-| pdfpc, pdftk          | =lcaAudioVideoBinsPrep.sh=                  | pdfpc: no candidate           |
-| mmUnite, audio, video | =seedMmUnite.sh=, templates                 | mmUniteVideo not done         |
-| Teleprompter, albums  | panels only                                 | not an installable piece      |
+| subed, wdiff, mpv     | =subed-sbom.cs= (a =.cs=, not =.pcs=)         | subed is a fork in forked/    |
+| Playwright            | =playwright-sbom.pcs=                     | in use by crawl4ai            |
+| pdfpc, pdftk          | =lcaAudioVideoBinsPrep.sh=                | pdfpc: no candidate           |
+| mmUnite, audio, video | =seedMmUnite.sh=, templates               | mmUniteVideo not done         |
+| Teleprompter, albums  | panels only                             | not an installable piece      |
 
 The missing features, each a TODO below: OBS as a recording tool that LCNT can drive (scenes, profiles,
 the websocket), a virtual camera where the platform allows one, the video editing and encoding set,
@@ -995,11 +745,12 @@ EmacsConf26 document (=bxlcnt/.../aiActivity_EmacsConf26=) in practice; maintain
 hand may turn out to be enough. Found there: none of its 47 links had been committed (all to tts).
 
 The rule, proposed by Mohsen and refined:
-| =<label>.mp3= points to                     | in git | why                                              |
-|-------------------------------------------+--------+--------------------------------------------------|
-| =rec-<label>.mp3=                           | yes    | the recording is the choice; other hosts play it |
-| =tts-<label>.mp3=, =rec-<label>.mp3= exists   | yes    | tts chosen over a recording: only the link says so |
-| =tts-<label>.mp3=, no recording             | no     | tts is the default; any host rebuilds the same   |
+| #ERROR                                  | in git | why                                                |
+|-----------------------------------------+--------+----------------------------------------------------|
+| =rec-<label>.mp3=                         | yes    | the recording is the choice; other hosts play it   |
+| =tts-<label>.mp3=, =rec-<label>.mp3= exists | yes    | tts chosen over a recording: only the link says so |
+| =tts-<label>.mp3=, no recording           | no     | tts is the default; any host rebuilds the same     |
+#+TBLFM: $1=<label>.mp3= points to
 Mohsen's "forced into git" case is row 2, so it can be derived: =audioSelect tts <label>= is the force.
 Without the link in git, =audioBuild= on a fresh clone links a frame playing nothing to its recording,
 and the choice of tts is lost. A tracked list (=audio/gitKeep=) for a tts link with no recording is
@@ -1201,6 +952,256 @@ presentation); not marked DONE; awaiting the user's review.
 - Not done: unit tests; the HeVeA step logs a missing =elispFilterHtml.el= (Plone fixups).
 
 ** -
+
+
+* Stage 7: RevealAudioSpanSlides and its LCNT Driver
+
+<<Stage 7>>
+
+Goal: Build
+ <<Stage 7.1>> a general purpose RevealAudioSpanSlides package and
+ <<Stage 7.2>> its corresponding LCNT driver
+
+* Stage 7 TODOs
+** +
+** TODO [#A] <<7.1>> Produce a functional spec of [[Stage 7.1]]  :aiAndMe:
+----- AI Results: ------
+2026-12-17 (Claude, from a bisos-pip/b session). The spec, as agreed with Mohsen in discussion; for review
+before [[7.3]].
+
+*** What it is
+A reveal.js plugin that plays a second sound track, a /span track/, over a run of consecutive slides,
+superimposed on whatever else plays (typically RevealAudioSlideshow's per-slide voice-overs). It does not
+know what the track holds: music, a narration across slides, ambience. Fades, volume and mixing belong to
+whoever produces the track. It is independent of LCNT: its whole input is three HTML attributes. LCNT is
+one producer of those attributes ([[7.2]]).
+
+*** Decided (Mohsen, 2026-12-17)
+- MIT licence; a separate package, kept for now in this repo, top-level directory =revealAudioSpanSlides/=
+  (not under =py3/=), so it can later become its own repository (=git subtree split=).
+- Attributes only, no configuration object for the timing: when the timing changes, the HTML is rebuilt.
+- Re-sync on every slide change; no option for it (a paused track moves silently).
+- The track starts when the deck reaches the span, plays to its end unless interrupted, and an
+  interruption ends where uninterrupted play would have been: the start of the slide landed on.
+
+*** Names
+| Plugin object (global)  | =RevealAudioSpanSlides=, plugin id =audio-span-slides=  |
+| Configuration key       | =audioSpan=                                         |
+| Attributes              | =data-audio-span=, =data-audio-span-src=, =data-audio-span-start= |
+| npm name (when published) | =reveal.js-audio-span-slides=                     |
+| Files                   | =plugin.js=, =package.json=, =README.md=, =LICENSE=, =demo/=, =test/= |
+A plain script that defines a global, loaded by =<script>= (as audio-slideshow); no build step. Targets
+reveal.js 4 to 6 (BISOS uses 6.0.2).
+
+*** Markup
+On each =<section>= of a span:
+| Attribute                       | Where                       | Value                                     |
+|---------------------------------+-----------------------------+-------------------------------------------|
+| =data-audio-span="<id>"=          | every slide of the span     | the span's name, unique in the deck       |
+| =data-audio-span-src="<url>"=     | at least one slide of it    | the track (any format the browser plays)  |
+| =data-audio-span-start="<sec>"=   | every slide of the span     | seconds into the track where this slide begins |
+
+: <section data-audio-span="intro" data-audio-span-src="audio/span-intro.mp3" data-audio-span-start="0">
+: <section data-audio-span="intro" data-audio-span-start="14.2">
+: <section data-audio-span="intro" data-audio-span-start="31.7">
+
+Rules, checked at start-up (a broken span is disabled with a console warning; the rest of the deck works):
+- A span's slides are consecutive in deck order (=Reveal.getSlides()=, vertical slides included).
+- A slide belongs to at most one span. Two spans may be adjacent.
+- =data-audio-span-src=: when on several slides of the span, they must agree.
+- =data-audio-span-start=: on every slide, a number >= 0, non-decreasing along the span. The first need
+  not be 0 (a span may begin partway into its track).
+
+*** Options (=Reveal.initialize({ audioSpan: {...} })=)
+| Option            | Default  | Meaning                                                              |
+|-------------------+----------+----------------------------------------------------------------------|
+| =resyncThreshold= | =0.3=    | seconds of drift tolerated at a slide change before the track is moved |
+| =follow=          | ='auto'= | what says the deck is playing: ='audioSlideshow'=, ='autoSlide'=, ='none'=, ='auto'= |
+| =debug=           | =false=  | log each decision to the console (used by the tests)                 |
+
+*** Behaviour
+The plugin keeps one audio element per span, created at start-up, and acts on reveal.js's =ready= and
+=slidechanged= events. Let /S/ be the span of the slide now shown (or none) and /t/ that slide's start.
+
+| Slide change                  | Action                                                             |
+|-------------------------------+--------------------------------------------------------------------|
+| into a span (from outside, or from another span) | stop the old track; move S's track to /t/; play it if the deck is playing |
+| within the same span          | if the track is more than =resyncThreshold= from /t/, move it to /t/ |
+| out of all spans              | stop the track                                                     |
+- Forward, back, jumps (menu, overview, slide number) are all slide changes: navigation lands on /t/,
+  where uninterrupted play would have been when that slide began. Normal auto-play drift is corrected
+  the same way.
+- The track plays to its end. If it ends before the span does, the rest of the span is silent; if the
+  span ends first, the track is stopped. Making them fit is the producer's job.
+- A slide whose /t/ is past the end of the track: silent.
+- Fragments are ignored: they do not change the slide.
+- Print mode (=?print-pdf=): the plugin does nothing.
+
+*** Following the deck's play and pause
+The track plays while the deck plays and pauses while it pauses. What "the deck plays" means (=follow=):
+- ='audioSlideshow'=: while one of RevealAudioSlideshow's audio elements (in its =.audio-controls=) plays.
+  Two of its pauses are not the user's and are ignored: the pause at the end of each clip (the gap before
+  the next slide, its =advance=), and the pause-then-play of a slide change. So a pause counts only when no
+  voice-over has started again within about 0.3 s, and a clip's end counts as playing.
+- ='autoSlide'=: while reveal.js's own auto-slide runs (=autoslidepaused= / =autoslideresumed=).
+- ='none'=: plays whenever a span's slide is shown.
+- ='auto'=: ='audioSlideshow'= if its =.audio-controls= exists at =ready=, else ='autoSlide'= if
+  =autoSlide= is configured, else ='none'=.
+- In every mode, reveal.js's own pause (the =B= / =.= key, =paused= / =resumed= events) pauses the track too.
+
+Browser autoplay rules: a =play()= refused before the viewer's first click or key press is retried on
+that first interaction, if the track should still be playing.
+
+*** Not in scope
+Volume, fades, ducking, looping, a player bar of its own, per-fragment timing, recording, generating
+tracks or timelines (that is the producer's: for LCNT, [[7.2]]).
+
+*** Testing ([[7.3]])
+- =demo/=: three or four slides, a generated track whose sections are audibly distinct (tones), with and
+  without audio-slideshow; it doubles as the README's example.
+- =test/=: the same deck driven by a script (navigate in, within, back, out, jump into the middle, pause)
+  that reports the track's position at each step against the expected /t/; run in headless Chrome with
+  =--autoplay-policy=no-user-gesture-required=. No sound device here: listening is Mohsen's step.
+
+** TODO [#A] <<7.2>> Produce a functional spec of [[Stage 7.2]] :aiAndMe:
+----- AI Results: ------
+2026-12-17 (Claude, from a bisos-pip/b session). The spec of the LCNT driver of [[7.1]], for review
+before [[7.4]]. The driver produces the plugin's three attributes; the plugin knows nothing of LCNT.
+
+*** How a frame's audio reaches the HTML today (traced)
+1. The frame dblock (=dblock-lcnt-latex-pres.el=, blee/env3; its =:audio= parameter, "labeled" for the
+   frame label) writes =\frameaudio{"audio/<label>.mp3"}= inside the frame, before =\frametitle=.
+2. LaTeX: =\frameaudio= is defined empty (=bystarpresentation.sty=, =bystararticle.sty=; bxlcnt/bxtex
+   =tex/macros/=, reached as =/usr/share/texmf/tex/extras=).
+3. HeVeA (=lcnLcntInputProc.sh=: =hevea -I <heveaMacrosBase> ...=, =/bisos/apps/bxtex/hevea/macros=,
+   else =/lcnt/bxdpt/hevea/macros=): in =beamer.hva=, =\begin{frame}= resets =frameAudio= (and the
+   transitions) to =blank=, =\frameaudio= stores its argument, and =\frametitle= opens =<section= and
+   prints =data-audio-src== and =data-transition== from them. The two =beamer.hva= copies (bxlcnt/bxtex,
+   and =bxdpt/hevea/macros= in bro_lcntBases-rawBisos) are identical.
+4. =elispFilterHtml.sh= (=mainRevealHevea=) only trims the HeVeA output to its =<section>=s
+   (=revealSlides.html=); =bx-dblock= fills =revealJsBase/<doc>.html= with =revealJsHead.html=, the
+   slides and =revealJsTail.html= (bisos/defaults =web/revealJs/bxDblock/=), which loads the plugins.
+
+So the span attributes follow the same route as =data-audio-src=: a macro stored per frame, printed by
+=\frametitle=.
+
+*** Marking a span (authored, in the source)
+- A new frame-dblock parameter =:audioSpan "<id>"= on each frame of the span; the dblock writes
+  =\frameaudiospan{<id>}{<label>}= next to =\frameaudio=. Only the span's name is authored: no times,
+  no file name.
+- The track is =audio/span-<id>.mp3=, by convention (the dblock or the macro derives it from =<id>=).
+- The frames of a span are consecutive in the deck. Every frame of a span must have audio that plays
+  (=<label>.mp3= with its =.length=), because the times are computed from them.
+
+*** The times (derived, by =audioProc.spcs=)
+- A frame's start in its span: the sum, over the span's earlier frames, of =.length= plus the deck's
+  =advance= (audio-slideshow's wait after each clip; read from =revealJsTail.html=, 500 ms today, not
+  assumed). The order is the deck's, from =disposition.gened= as =audioBuild= already reads it. Slide
+  transitions do not add: audio-slideshow starts the next clip on =slidechanged=. What remains (start-up
+  latency) is what the plugin's re-sync corrects.
+- =audioBuild= writes them to =audio/audioSpans.hva=, a HeVeA file of definitions, one per frame of
+  every span: =\@namedef{audioSpanStart@<label>}{14.2}=. It is written only when its content changes.
+- No span in the document: no file, nothing else changes.
+
+*** Into the HTML
+- =beamer.hva=:
+  - =\begin{frame}= also resets =frameAudioSpan= to =blank=;
+  - new =\frameaudiospan{<id>}{<label>}= stores the id, the track =audio/span-<id>.mp3= and the start
+    =\@nameuse{audioSpanStart@<label>}=;
+  - =\frametitle= also prints =data-audio-span="<id>" data-audio-span-src="..." data-audio-span-start="..."=
+    when it is set. The src on every slide of the span (the plugin requires at least one, and equal).
+  - The preamble =\input=s =audio/audioSpans.hva= when it exists (HeVeA only). Where exactly (in
+    =beamer.hva= at load, or a =%HEVEA= line the dblock writes into the =.ttytex= preamble) and how HeVeA
+    tests that a file exists are to be settled in [[7.4]].
+  - Both copies of =beamer.hva= (bxlcnt/bxtex and bro_lcntBases-rawBisos =bxdpt/hevea/macros=).
+- =bystarpresentation.sty= and =bystararticle.sty=: =\frameaudiospan= defined empty (two arguments), so
+  the PDF builds ignore it.
+- A frame whose start is missing (no =audioSpans.hva=, or the label not in it) gets no
+  =data-audio-span-start=; the plugin then disables that span with a console warning.
+- =revealJsTail.html=: one =<script src="node_modules/reveal.js-audio-span-slides/plugin.js">= and
+  =RevealAudioSpanSlides= in the plugins list, always: a deck without spans is unaffected.
+
+*** Order and rebuilds (Mohsen: a rebuild when the timing changes, for less complexity)
+- =beamerDerivedFullBuild= already runs =audioBuild= before =lcntBuild cur=, so a full build writes
+  fresh times and then the HTML.
+- After =lcntProc.sh -i audioBuild= alone (a re-recorded or re-generated frame): if =audioSpans.hva=
+  changed, =audioBuild='s verdict line adds "spans: HTML rebuild needed (lcntBuild cur)". No HTML step
+  runs from =audioBuild=.
+
+*** For the track's producer
+- =audioProc.spcs -i audioSpanTimeline <id>=: the span's frames in order with start, duration and end,
+  and the span's total length: the timeline to produce the track against (music or narration alike).
+- =audioReport=, per span: frames, total length, the track (present, its length against the total),
+  and "HTML rebuild needed" when =audioSpans.hva= is newer than =revealJsBase/<doc>.html=.
+- Checks, as =audioBuild= failures of that span: frames not consecutive, a frame in two spans, a frame of
+  a span without audio.
+- The track's own staleness (made for an older timeline) is reported when the timeline changes after
+  the track was last modified; the producer decides.
+
+*** Install and release
+- The plugin from the repo's =revealAudioSpanSlides/= ([[7.1]]): =revealJs-sbom.pcs= makes the link
+  =/usr/local/lib/node_modules/reveal.js-audio-span-slides= to it (=revealJsBase/node_modules= already
+  points there); =toolchainCheck= checks the link. From npm once published (decided: separate package
+  for now).
+- Git: span tracks are kept, as recordings are (=audio/.gitignore=); =audioSpans.hva= is generated, not kept.
+- Release: =vis_releaseAudioResolve= copies the span tracks with the rest of what plays.
+
+*** Repos [[7.4]] touches
+| Repo                              | What                                                          |
+|-----------------------------------+---------------------------------------------------------------|
+| bisos-pip/lcnt                    | =audioProc.spcs= (=lcntAudio_*=): times, =audioSpans.hva=, timeline, report, checks; =revealJs-sbom.pcs= link; the plugin itself ([[7.3]]) |
+| blee/env3                         | =dblocks/dblock-lcnt-latex-pres.el=: =:audioSpan= on the frame dblocks |
+| bxlcnt/bxtex                      | =hevea/macros/beamer.hva=; =tex/macros/bystarpresentation.sty=, =bystararticle.sty= |
+| bxlcnt/bro_lcntBases-rawBisos     | =bxdpt/hevea/macros/beamer.hva= (the fallback copy); then a test span in a document |
+| bisos/defaults                    | =web/revealJs/bxDblock/revealJsTail.html=                     |
+
+*** Not in scope
+Making the track (Audacity, a mixer, a music source), spans in the PDF / Impressive, fragments.
+Verified by reading the files named above, not by a build.
+
+** TODO [#A] <<7.3>> Implement [[7.1]]  :aiAndMe:
+----- AI Results: ------
+2026-12-17 (Claude, from a bisos-pip/b session). Implemented and tested headless; not yet listened to.
+- =revealAudioSpanSlides/= (top level of this repo, MIT, untracked until committed):
+  | =plugin.js=      | the plugin, 0.1.0, a plain script defining =RevealAudioSpanSlides= (no build step) |
+  | =package.json=   | npm metadata, =reveal.js-audio-span-slides=, MIT, peer reveal.js >= 4 (not published) |
+  | =README.md=      | markup, options, behaviour, demo and test                         |
+  | =LICENSE=        | MIT, Mohsen BANAN                                                 |
+  | =demo/=          | =index.html= (voice-overs plus a span), =autoslide.html= (reveal.js auto-slide, no audio-slideshow); reveal.js 6.0.2 and reveal.js-plugins 4.6.0 from jsDelivr |
+  | =test/=          | =makeAudio.sh= (tones by ffmpeg, into =test/audio/=, ignored by git), =test.html= + =test.js= (a ten-slide deck and the scenario), =run.sh= |
+- =test/run.sh= serves the package on a local port (with byte ranges: without them Chrome cannot seek
+  a track and every jump lands at 0), runs headless Chrome (=--autoplay-policy=no-user-gesture-required=;
+  no sound device here, Chrome plays to a null output in real time) and reads the page's result. 23
+  checks: start-up (span C, not consecutive, disabled with a warning; follow mode), auto-play across
+  span A (three slides) and span B (two, its 2.5 s track ending early), stopping at the slide with
+  =data-audio-advance="-1"=, jumps into the middle of A and B while stopped, playing from there, a slide
+  change by hand while playing, reveal.js's pause and resume, leaving a span. Passed on three runs.
+  Drift under auto-play stayed under 0.1 s (2.508 for 2.5, 5.09 for 5.0, 2.017 for 2.0), so no re-sync
+  was needed.
+- Both demos opened as files (=file://=) in headless Chrome: the plugin starts, in the right mode, and
+  the auto-slide demo stays in sync (2.384 for 2.5).
+- Found by the test and fixed, beyond the spec of [[7.1]]:
+  - When auto-play stops (the last clip ends and nothing follows), the spec's "a clip's end counts as
+    playing" kept the track playing after a later jump. Now a clip's end counts as a stop when no clip
+    starts within audio-slideshow's advance (the slide's =data-audio-advance=, else its config) plus 1 s.
+  - A slide change by hand pauses the voice-over (=autoplay: false=: audio-slideshow does not start the
+    next clip); the track went on for the 0.3 s it takes to tell that pause from a clip change and
+    stopped 0.2 s past the slide's start. Now it is put back at the start of the slide landed on.
+  - reveal.js paused and resumed within 0.3 s: the track played although the voice-over stayed paused.
+    A resume now waits for a pending pause decision.
+  Earlier in the discussion Claude said that a slide change by hand while playing starts the next
+  voice-over; that holds only with audio-slideshow's =autoplay: true=. The deck here has =false=, so a
+  jump stops the deck; the behaviour above covers both.
+- Not done: listening (Mohsen's, on a host with sound); Firefox (only Chrome tested); publishing to
+  npm (decided: not now); the BISOS install ([[7.4]]).
+
+
+** TODO [#A] <<7.4>> Implement [[7.2]] :aiAndMe:
+----- AI Results: ------
+
+
+** -
+
 
 
 # Local Variables:

@@ -26,6 +26,12 @@ Note to a fresh Claude: this file is intentionally sparse at project start.
 Fill in the sections below when asked to update, following the structure provided.
 
 * Current State
+- 2026-12-17 (from a bisos-pip/b session): Stage 7, RevealAudioSpanSlides. [[7.1]] and [[7.2]] are
+  functional specs (the plugin; its LCNT driver), [[7.3]] the plugin, implemented: =revealAudioSpanSlides/=
+  at the top of this repo (=plugin.js= 0.1.0, =README.md=, MIT =LICENSE=, =package.json=, =demo/=, =test/=).
+  =test/run.sh= (headless Chrome, a local server with byte ranges) passes 23 checks; both demos run from
+  =file://=. Not listened to (no sound device here), Firefox not tried, not on npm. [[7.4]] (the LCNT
+  driver: =:audioSpan=, =audioSpans.hva=, =beamer.hva=, the =revealJs-sbom.pcs= link) not started.
 - 2026-12-02 (from a bisos-pip/b session, not released): WorkPlan 4.18. =recordFrame <label>= records
   any frame from a silent =rec-<label>.mp3= and opens it in Audacity with its export preset
   (=audacity.cfg=); =recordCmnds= lists those commands with each frame's state; a placeholder is never
@@ -130,6 +136,8 @@ Fill in the sections below when asked to update, following the structure provide
   and an Audacity-exported tone only (=recordFrame=, 4.18: no microphone here); =recImport= not run on a real =mmUniteAudio.sh= document; a full release with
   =vis_releaseAudioResolve= not run (the function tested alone); the released =disposition.gened= and
   =figures= are still links that do not resolve from =Release/=.
+  RevealAudioSpanSlides (7.3): heard by nobody yet (headless Chrome only, no sound device); Firefox
+  not tried; never run in an LCNT deck (7.4 not built).
 
 * Key Design Decisions
   - Everything is core; the environment decides what is installed: Container = PDF and reveal HTML only
@@ -157,6 +165,11 @@ Fill in the sections below when asked to update, following the structure provide
     conversion, at the cost of a re-encode per re-edit; =.length= stays a file parameter for Impressive;
     git keeps recordings and the =<label>.mp3= links. The build reads =audioBuild='s verdict line, since
     a failed command exits 0.
+  - RevealAudioSpanSlides (User, 2026-12-17, Stage 7): a second track superimposed on the voice-overs;
+    the plugin does not know music from narration (fades, volume, mixing are the track's). Independent
+    of LCNT: attributes only, no config object for times, so a timing change means an HTML rebuild.
+    MIT, a separate package kept in this repo for now (=revealAudioSpanSlides/=). Re-sync on every slide
+    change; navigation lands on the slide's start.
   - Out-of-chain: the clone =bro_lcntBases-rawBisos= and =rePublication/fonts= are not in
     =bxRepos-gitist.pcs=; recorded in the AI-Outputs ledger (=blee-binders/evolution=, committed).
   - Out-of-chain: the font "XB Zar" comes from the clone =/bisos/git/auth/bxRepos/rePublication/fonts=
