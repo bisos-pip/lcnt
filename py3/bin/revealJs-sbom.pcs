@@ -38,6 +38,7 @@ def revealNpmInstallFunc(pkg: str, ver: str):
             print(f"revealJs-sbom: FAILED: {pkg}@{ver}")
         if pkg == "reveal.js-menu":
             revealMenuLink()
+            revealSpanLink()
     return revealNpmInstall
 
 
@@ -46,6 +47,24 @@ def revealMenuLink() -> None:
     link, target = info.revealMenuLink
     if info.revealMenuLinkOk():
         print(f"{link} -> {target} -- in place")
+        return
+    if os.path.exists(link) and not os.path.islink(link):
+        print(f"revealJs-sbom: FAILED: {link} is a real file or directory; not replaced")
+        return
+    if b.subProc.WOpW(invedBy=None, log=1).bash(
+            f"""sudo ln -sfn {target} {link}""",
+    ).isProblematic():
+        print(f"revealJs-sbom: FAILED: {link} -> {target}")
+
+
+def revealSpanLink() -> None:
+    """reveal.js-audio-span-slides -> the repo's revealAudioSpanSlides/, where the repo is cloned (optional)."""
+    link, target = info.revealSpanLink
+    if info.revealSpanLinkOk():
+        print(f"{link} -> {target} -- in place")
+        return
+    if not os.path.isfile(os.path.join(target, "plugin.js")):
+        print(f"{link}: not made, no {target} here (optional; decks work without it)")
         return
     if os.path.exists(link) and not os.path.islink(link):
         print(f"revealJs-sbom: FAILED: {link} is a real file or directory; not replaced")
@@ -94,6 +113,7 @@ class readme(cs.Cmnd):
 reveal.js for LCNT presentations, global in {info.revealNodeModules}, by {info.revealNpm} under sudo:
 {pinned}
   {info.revealMenuLink[0]} -> {info.revealMenuLink[1]}
+  {info.revealSpanLink[0]} -> {info.revealSpanLink[1]}  (optional, where the repo is cloned)
 A library the HTML loads by path, not a command: not in the user's nvm. Change versions in
 lcntMultiMediaInfo.py. Verify with lcntMultiMedia-assemble.cs -i toolchainCheck.\
 """

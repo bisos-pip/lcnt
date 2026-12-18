@@ -314,6 +314,9 @@ class toolchainCheck(cs.Cmnd):
         if not menuOk:
             missing.append("reveal.js-plugins/menu")
 
+        spanLink, spanTarget = info.revealSpanLink    # optional: reported, not part of the verdict
+        print(f"{'reveal span':18} {spanLink + ' -> ' + spanTarget if info.revealSpanLinkOk() else 'absent (optional): ' + spanLink}")
+
         if env == info.envBox:
             module = b.subProc.Op(log=0).bash("""modinfo v4l2loopback | head -1""").stdout or ""
             print(f"{'v4l2loopback':14} {module.strip() or 'MISSING'}  (kernel module)")

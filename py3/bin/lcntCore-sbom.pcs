@@ -55,6 +55,7 @@ aptPkgsList = [
     ap("lcntLatexFullUpdate", func=lcntLatexFullUpdate),
     ap("lcntLatexExtraInstall", func=lcntLatexExtraInstall),
     ap("evince"),   # The PDF viewer (rawBisos-sbom.pcs has it too); acroread is obsolete on Linux
+    ap("python3-pylatexenc"),   # latexencode: the photo dblock (blee env3 dblock-comeega-latex-image.el) encodes frame labels
 ]
 
 sbomsList = [

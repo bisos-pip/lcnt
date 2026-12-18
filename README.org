@@ -222,8 +222,28 @@ not know which. It is independent of LCNT: three HTML attributes on each slide o
 (=data-audio-span=, =data-audio-span-src=, =data-audio-span-start=). See its =README.md=, its =demo/=
 and its headless test (=test/run.sh=). Not yet published on npm.
 
-The LCNT side, which writes those attributes from a frame's =:audioSpan= and computes the start times
-from the frames' =.length=, is specified in AI-WorkPlan.org (Stage 7) and not yet built.
+In an LCNT presentation, mark each frame of a span in its dblock (frame, image, or album: an album's
+mark covers all its photos) and name the track, relative to =audio/=, on the span's first frame; without
+=:audioSpanSrc= the track is =audio/span-<id>.mp3=:
+
+#+begin_src bash
+# in body*.tex, the span's first frame:  %%%#+BEGIN: b:lcnt:image:full/filePath ... :audioSpan "intro" :audioSpanSrc "span/intro.mp3"
+# and each next one:                     %%%#+BEGIN: b:lcnt:pres:frame/derivedImage ... :audioSpan "intro"
+cd audio
+./audioProc.spcs -i silence 24735                        # sil-24735.mp3: silence, in milliseconds
+./audioProc.spcs -i audioSelect sil-24735 <label> ...    # frames under the track with no voice of their own
+./audioProc.spcs -i audioBuild                # the starts of each span's frames and its track: audioSpans.hva
+./audioProc.spcs -i audioSpanTimeline intro   # the timeline to make the track against
+./audioProc.spcs -i audioReport               # ... and the track's length against it
+#+end_src
+
+A frame's start in its span is the sum of the earlier frames' =.length= plus the deck's advance (500 ms
+in =revealJsTail.html=). A track over N silent frames therefore wants silences of (track - (N-1) x 500) / N
+ms. HeVeA's =beamer.hva= reads =audioSpans.hva=, so when a voice-over changes length the HTML is rebuilt
+(=lcntBuild cur=); =audioBuild= says so. A release copies the tracks =audioSpans.hva= names.
+=revealJs-sbom.pcs= links the plugin into =/usr/local/lib/node_modules= where this repository is cloned; a
+deck works without it. A worked example: =photosAudioSpan-yalda= in bro_lcntBases-rawBisos
+(=lcnt/lgpc/rawBisos/permanent/examples/=), a photo album with two music tracks over 11 of its 12 slides.
 
 * Part of BISOS and ByStar --- ByStar Internet Services Operating System
 

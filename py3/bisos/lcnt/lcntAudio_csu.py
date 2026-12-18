@@ -23,7 +23,7 @@
 #+end_org """
 if 'csInfo' not in globals(): import typing ; csInfo: typing.Dict[str, typing.Any] = { 'moduleName': ['loadAs'], }
 csInfo['version'] = '202611300001'
-csInfo['status']  = 'inDev'
+csInfo['status']  = 'inUse'
 csInfo['panel'] = 'lcntAudio_csu-Panel.org'
 csInfo['groupingType'] = 'IcmGroupingType-pkged'
 csInfo['cmndParts'] = 'IcmCmndParts[common] IcmCmndParts[param]'
@@ -39,6 +39,9 @@ Two sources are kept side by side and a link selects what plays:
 | =tts-<label>.mp3 .length .textHash=     | written by ttsGenerate (Piper), redone when the narration changes |
 | =<label>.mp3 <label>.length=            | relative links to one source                                      |
 | =<label>.narr=, =narrations.txt=        | the narration as text, for a tele-prompter (narrationsExtract)    |
+| =sil-<ms>.mp3 .length=                  | silence (silence, audioSelect sil-<ms>), for a frame under a span   |
+| =span-<id>.mp3=, =audioSpans.hva=       | a span track over frames marked =:audioSpan=; their starts (HeVeA) |
+|                                         | the track is =:audioSpanSrc= (relative to audio/) or span-<id>.mp3 |
 A =.length= is a file parameter (milliseconds). A recording whose =.textHash= differs from the narration is
 reported stale. =audioBuild= does it all, and the build (=beamerDerivedFullBuild=) runs it.
 Commands that take labels act on those frames only; with none, on every frame. The library is lcntAudio_seedInfo.
@@ -52,6 +55,7 @@ Commands that take labels act on those frames only; with none, on every frame. T
 from bisos import b  # noqa: E402
 from bisos.b import cs
 from bisos.b import b_io
+from bisos.common import csParam
 
 import collections
 ####+END:
@@ -141,6 +145,7 @@ class narrationList(cs.Cmnd):
         callParamsDict = {}
         if self.invocationValidate(rtInv, cmndOutcome, callParamsDict, argsList).isProblematic():
             return failed(cmndOutcome)
+        cmndArgsSpecDict = self.cmndArgsSpec()
 ####+END:
         self.cmndDocStr(f""" #+begin_org
 ** [[elisp:(org-cycle)][| *CmndDesc:* | ]]  The frames of the deck in order: label, words of narration, and the time at 140 words a minute; then the labels of the source that are not in the deck.
@@ -182,6 +187,7 @@ class narrationText(cs.Cmnd):
         callParamsDict = {}
         if self.invocationValidate(rtInv, cmndOutcome, callParamsDict, argsList).isProblematic():
             return failed(cmndOutcome)
+        cmndArgsSpecDict = self.cmndArgsSpec()
 ####+END:
         self.cmndDocStr(f""" #+begin_org
 ** [[elisp:(org-cycle)][| *CmndDesc:* | ]]  The text a frame's tts speaks: its pnote as plain text, with the ttsLexicon applied.
@@ -197,7 +203,7 @@ class narrationText(cs.Cmnd):
 
 ####+BEGIN: b:py3:cs:cmnd/classHead :cmndName "narrationsExtract" :extent "verify" :ro "cli" :comment "" :parsMand "" :parsOpt "" :argsMin 0 :argsMax 0 :pyInv ""
 """ #+begin_org
-*  _[[elisp:(blee:menu-sel:outline:popupMenu)][±]]_ _[[elisp:(blee:menu-sel:navigation:popupMenu)][Ξ]]_ [[elisp:(outline-show-branches+toggle)][|=]] [[elisp:(bx:orgm:indirectBufOther)][|>]] *[[elisp:(blee:ppmm:org-mode-toggle)][|N]]*  CmndSvc-   [[elisp:(outline-show-subtree+toggle)][||]] <<narrationsExtract>>  =verify= argsMax=0 ro=cli   [[elisp:(org-cycle)][| ]]
+*  _[[elisp:(blee:menu-sel:outline:popupMenu)][±]]_ _[[elisp:(blee:menu-sel:navigation:popupMenu)][Ξ]]_ [[elisp:(outline-show-branches+toggle)][|=]] [[elisp:(bx:orgm:indirectBufOther)][|>]] *[[elisp:(blee:ppmm:org-mode-toggle)][|N]]*  CmndSvc-   [[elisp:(outline-show-subtree+toggle)][||]] <<narrationsExtract>>  =verify= ro=cli   [[elisp:(org-cycle)][| ]]
 #+end_org """
 class narrationsExtract(cs.Cmnd):
     cmndParamsMandatory = [ ]
@@ -208,12 +214,11 @@ class narrationsExtract(cs.Cmnd):
     def cmnd(self,
              rtInv: cs.RtInvoker,
              cmndOutcome: b.op.Outcome,
-             argsList: typing.Optional[list[str]]=None,  # CsArgs
     ) -> b.op.Outcome:
 
         failed = b_io.eh.badOutcome
         callParamsDict = {}
-        if self.invocationValidate(rtInv, cmndOutcome, callParamsDict, argsList).isProblematic():
+        if self.invocationValidate(rtInv, cmndOutcome, callParamsDict, None).isProblematic():
             return failed(cmndOutcome)
 ####+END:
         self.cmndDocStr(f""" #+begin_org
@@ -249,6 +254,7 @@ class ttsGenerate(cs.Cmnd):
         callParamsDict = {}
         if self.invocationValidate(rtInv, cmndOutcome, callParamsDict, argsList).isProblematic():
             return failed(cmndOutcome)
+        cmndArgsSpecDict = self.cmndArgsSpec()
 ####+END:
         self.cmndDocStr(f""" #+begin_org
 ** [[elisp:(org-cycle)][| *CmndDesc:* | ]]  tts-<label>.mp3, .length and .textHash for each frame with narration, redone only where the narration, lexicon, voice or engine changed. A frame playing nothing is then linked: to the source its link names, else its recording, else its tts. Links already set are left as they are.
@@ -295,21 +301,37 @@ class audioSelect(cs.Cmnd):
         callParamsDict = {}
         if self.invocationValidate(rtInv, cmndOutcome, callParamsDict, argsList).isProblematic():
             return failed(cmndOutcome)
+        cmndArgsSpecDict = self.cmndArgsSpec()
 ####+END:
         self.cmndDocStr(f""" #+begin_org
-** [[elisp:(org-cycle)][| *CmndDesc:* | ]]  audioSelect rec|tts [label ...]: link <label>.mp3 and .length to that source. Named frames must have it. With no labels, every frame: the source where it exists, else the other one; a frame with neither plays nothing. Stale recordings are used, and reported.
+** [[elisp:(org-cycle)][| *CmndDesc:* | ]]  audioSelect rec|tts|sil-<ms> [label ...]: link <label>.mp3 and .length to that source. Named frames must have it. With no labels, every frame: the source where it exists, else the other one; a frame with neither plays nothing. Stale recordings are used, and reported. sil-<ms> (silence of <ms> milliseconds, written if needed) takes labels.
         #+end_org """)
         source = argsList[0]
-        if source not in info.sources:
-            b_io.eh.problem_usageError(f"Usage: audioSelect {'|'.join(info.sources)} [label ...]")
+        silenceMs = info.silenceMsOf(f"{source}.mp3")
+        if source not in info.sources and silenceMs is None:
+            b_io.eh.problem_usageError(f"Usage: audioSelect {'|'.join(info.sources)}|sil-<ms> [label ...]")
             return failed(cmndOutcome)
         labels = argsList[1:]
+        if silenceMs is not None and not labels:
+            b_io.eh.problem_usageError(f"audioSelect {source}: name the frames that play it")
+            return failed(cmndOutcome)
         try:
             p, frames = framesFor(labels)
         except (ValueError, OSError) as err:
             b_io.eh.problem_usageError(str(err))
             return failed(cmndOutcome)
         allWell = True
+        if silenceMs is not None:
+            for frame in frames:
+                reason = info.selectSilence(p.audioDir, frame.label, silenceMs)
+                if reason:
+                    b_io.eh.problem_usageError(f"{frame.label}: {reason}")
+                    allWell = False
+                    continue
+                print(f"{frame.label:28} {'sil':8} {frame.label}.mp3 -> {source}.mp3")
+            if not allWell:
+                return failed(cmndOutcome)
+            return cmndOutcome.set(opError=b.OpError.Success, opResults=None)
         for frame in frames:
             chosen = source if labels else info.preferred(p.audioDir, frame.label, source)
             if chosen is None:
@@ -347,9 +369,10 @@ class audioReport(cs.Cmnd):
         callParamsDict = {}
         if self.invocationValidate(rtInv, cmndOutcome, callParamsDict, argsList).isProblematic():
             return failed(cmndOutcome)
+        cmndArgsSpecDict = self.cmndArgsSpec()
 ####+END:
         self.cmndDocStr(f""" #+begin_org
-** [[elisp:(org-cycle)][| *CmndDesc:* | ]]  Per frame of the deck: what plays, the tts and the recording (time; stale; a recording not in 192 kbps CBR, 48 kHz, mono), and the total time that plays by source; then the source labels not in the deck. Read-only.
+** [[elisp:(org-cycle)][| *CmndDesc:* | ]]  Per frame of the deck: what plays (rec, tts, sil: a silence), the tts and the recording (time; stale; a recording not in 192 kbps CBR, 48 kHz, mono), and the total time that plays by source; then the source labels not in the deck. Read-only.
         #+end_org """)
         try:
             p, deck, frames = deckFor(argsList)
@@ -370,7 +393,7 @@ class audioReport(cs.Cmnd):
         for frame in frames:
             plays = info.playing(p.audioDir, frame.label)
             counts[plays] += 1
-            if plays in info.sources:
+            if plays in info.playable:
                 totals[plays] += info.lengthMs(info.path(p.audioDir, None, frame.label, "length")) or 0
             notes = [] if frame.words else ["no narration"]
             recMp3 = info.path(p.audioDir, "rec", frame.label, "mp3")
@@ -379,12 +402,42 @@ class audioReport(cs.Cmnd):
                 notes += [f"rec {state}"] if state in ("placeholder", "new") else []
                 notes += info.formatProblems(recMp3) if state != "placeholder" else []
             print(f"{frame.label:28} {plays:8} {sourceCell('tts', frame):11} {sourceCell('rec', frame):11} {', '.join(notes)}")
-        playsStr = ", ".join(f"{source} {counts[source]} frames {mmss(totals[source])}" for source in info.sources)
-        others = ", ".join(f"{kind} {n}" for kind, n in counts.items() if kind not in info.sources)
+        playsStr = ", ".join(f"{source} {counts[source]} frames {mmss(totals[source])}" for source in info.playable)
+        others = ", ".join(f"{kind} {n}" for kind, n in counts.items() if kind not in info.playable)
         print(f"plays: {playsStr}; total {mmss(sum(totals.values()))}" + (f"; {others}" if others else ""))
         if deck.hidden and not argsList:
             print(f"not in the deck (skipped): {' '.join(deck.hidden)}")
+        if not argsList:
+            spansReport(p, deck)
         return cmndOutcome.set(opError=b.OpError.Success, opResults=None)
+
+
+def spansReport(p: info.AudioParams, deck: info.Deck) -> None:
+    """ Per span: frames, timeline, the track against it, and whether the HTML has these times. """
+    spans, problems = info.spansOf(p, deck)
+    hva = p.audioDir / info.spansHvaName
+    html = info.revealHtmlOf(p)
+    for span in spans:
+        track = info.spanTrack(p.audioDir, span)
+        trackMs = info.probeMs(track) if track.is_file() else None
+        if trackMs is None:
+            fit = f"no {span.src} yet"
+        else:
+            diff = trackMs - span.totalMs
+            fit = f"{span.src} {mmss(trackMs)}" + ("" if abs(diff) < 1000 else
+                                                     f" ({'longer' if diff > 0 else 'shorter'} by {abs(diff) / 1000:.1f} s)")
+        print(f"span {span.id}: {len(span.labels)} frames {span.labels[0]}..{span.labels[-1]},"
+              f" timeline {mmss(span.totalMs)}; {fit}")
+    for problem in problems:
+        print(f"  {problem}")
+    if spans:
+        current = hva.is_file() and hva.read_text() == info.spansHvaText(spans)
+        if not current:
+            print(f"spans: {hva.name} out of date: run audioBuild, then lcntBuild cur")
+        elif not html.is_file():
+            print(f"spans: no {html.relative_to(p.docDir)} built yet")
+        elif hva.stat().st_mtime > html.stat().st_mtime:
+            print(f"spans: HTML rebuild needed ({hva.name} newer than {html.relative_to(p.docDir)}: lcntBuild cur)")
 
 
 ####+BEGIN: b:py3:cs:cmnd/classHead :cmndName "recordCmnds" :extent "verify" :ro "cli" :comment "" :parsMand "" :parsOpt "" :argsMin 0 :argsMax 9999 :pyInv ""
@@ -407,6 +460,7 @@ class recordCmnds(cs.Cmnd):
         callParamsDict = {}
         if self.invocationValidate(rtInv, cmndOutcome, callParamsDict, argsList).isProblematic():
             return failed(cmndOutcome)
+        cmndArgsSpecDict = self.cmndArgsSpec()
 ####+END:
         self.cmndDocStr(f""" #+begin_org
 ** [[elisp:(org-cycle)][| *CmndDesc:* | ]]  Print, per frame with narration, the recordFrame command that records it, with the state of its recording (none, placeholder, new, recorded, stale). Runs nothing.
@@ -444,6 +498,7 @@ class recordFrame(cs.Cmnd):
         callParamsDict = {}
         if self.invocationValidate(rtInv, cmndOutcome, callParamsDict, argsList).isProblematic():
             return failed(cmndOutcome)
+        cmndArgsSpecDict = self.cmndArgsSpec()
 ####+END:
         self.cmndDocStr(f""" #+begin_org
 ** [[elisp:(org-cycle)][| *CmndDesc:* | ]]  Record one frame: make its rec-<label>.mp3 when there is none (0.5 s of silence, in the recording format), print the path of its <label>.narr and the export settings, and open the mp3 in audacity. Export over the same file; audioBuild then finalizes and selects it.
@@ -512,6 +567,7 @@ class recFinalize(cs.Cmnd):
         callParamsDict = {}
         if self.invocationValidate(rtInv, cmndOutcome, callParamsDict, argsList).isProblematic():
             return failed(cmndOutcome)
+        cmndArgsSpecDict = self.cmndArgsSpec()
 ####+END:
         self.cmndDocStr(f""" #+begin_org
 ** [[elisp:(org-cycle)][| *CmndDesc:* | ]]  For each recording rec-<label>.mp3 (the original): its .length when missing or older, and its .textHash. A new or replaced recording (another audio hash) is marked as made from the narration as it is now ('recorded'); an unchanged one keeps its mark ('current', maybe stale). Also reports a format other than 192 kbps CBR, 48 kHz, mono. Selects nothing.
@@ -553,6 +609,7 @@ class recImport(cs.Cmnd):
         callParamsDict = {}
         if self.invocationValidate(rtInv, cmndOutcome, callParamsDict, argsList).isProblematic():
             return failed(cmndOutcome)
+        cmndArgsSpecDict = self.cmndArgsSpec()
 ####+END:
         self.cmndDocStr(f""" #+begin_org
 ** [[elisp:(org-cycle)][| *CmndDesc:* | ]]  Once, for a document of mmUniteAudio.sh: each real <label>.wav (not its 1 s silence placeholder) into rec-<label>.mp3 (192 kbps CBR, 48 kHz, mono) with its .length and .textHash (taken as made from the narration as it is now), the old derived <label>.mp3 and <label>.length removed, and the recording selected. The wavs are left for you to remove.
@@ -582,7 +639,7 @@ class recImport(cs.Cmnd):
 
 ####+BEGIN: b:py3:cs:cmnd/classHead :cmndName "audioBuild" :extent "verify" :ro "cli" :comment "" :parsMand "" :parsOpt "" :argsMin 0 :argsMax 0 :pyInv ""
 """ #+begin_org
-*  _[[elisp:(blee:menu-sel:outline:popupMenu)][±]]_ _[[elisp:(blee:menu-sel:navigation:popupMenu)][Ξ]]_ [[elisp:(outline-show-branches+toggle)][|=]] [[elisp:(bx:orgm:indirectBufOther)][|>]] *[[elisp:(blee:ppmm:org-mode-toggle)][|N]]*  CmndSvc-   [[elisp:(outline-show-subtree+toggle)][||]] <<audioBuild>>  =verify= argsMax=0 ro=cli   [[elisp:(org-cycle)][| ]]
+*  _[[elisp:(blee:menu-sel:outline:popupMenu)][±]]_ _[[elisp:(blee:menu-sel:navigation:popupMenu)][Ξ]]_ [[elisp:(outline-show-branches+toggle)][|=]] [[elisp:(bx:orgm:indirectBufOther)][|>]] *[[elisp:(blee:ppmm:org-mode-toggle)][|N]]*  CmndSvc-   [[elisp:(outline-show-subtree+toggle)][||]] <<audioBuild>>  =verify= ro=cli   [[elisp:(org-cycle)][| ]]
 #+end_org """
 class audioBuild(cs.Cmnd):
     cmndParamsMandatory = [ ]
@@ -593,16 +650,15 @@ class audioBuild(cs.Cmnd):
     def cmnd(self,
              rtInv: cs.RtInvoker,
              cmndOutcome: b.op.Outcome,
-             argsList: typing.Optional[list[str]]=None,  # CsArgs
     ) -> b.op.Outcome:
 
         failed = b_io.eh.badOutcome
         callParamsDict = {}
-        if self.invocationValidate(rtInv, cmndOutcome, callParamsDict, argsList).isProblematic():
+        if self.invocationValidate(rtInv, cmndOutcome, callParamsDict, None).isProblematic():
             return failed(cmndOutcome)
 ####+END:
         self.cmndDocStr(f""" #+begin_org
-** [[elisp:(org-cycle)][| *CmndDesc:* | ]]  All of it, incrementally, for the build: the programs are checked, then recFinalize (a new recording is selected), ttsGenerate (a frame playing nothing is linked), and narrationsExtract. Ends with one line, 'audioBuild: ok ...' or 'audioBuild: fail ...', which the build reads (a failed command still exits 0).
+** [[elisp:(org-cycle)][| *CmndDesc:* | ]]  All of it, incrementally, for the build: the programs are checked, then recFinalize (a new recording is selected), ttsGenerate (a frame playing nothing is linked), and narrationsExtract, and the spans' start times (audioSpans.hva; when they change, the HTML needs lcntBuild cur). Ends with one line, 'audioBuild: ok ...' or 'audioBuild: fail ...', which the build reads (a failed command still exits 0).
         #+end_org """)
         try:
             p, deck, frames = deckFor(None)
@@ -639,17 +695,134 @@ class audioBuild(cs.Cmnd):
         for frame in frames:
             plays = info.playing(p.audioDir, frame.label)
             counts[plays] += 1
-            if frame.words and plays not in info.sources:
+            if frame.words and plays not in info.playable:
                 silent.append(frame.label)
+        spans, spanProblems = info.spansOf(p, deck)
+        problems += spanProblems
+        spansHva = info.spansHvaWrite(p.audioDir, spans)
+        for span in spans:
+            track = info.spanTrack(p.audioDir, span)
+            print(f"span {span.id:23} {len(span.labels)} frames, timeline {mmss(span.totalMs)}, track {span.src}"
+                  + ("" if track.is_file() else " (not there yet)"))
         for problem in problems:
             print(f"  {problem}")
         if silent:
             print(f"  narrated but playing nothing: {' '.join(silent)}")
+        if spansHva in ("written", "removed"):
+            print(f"  spans: {info.spansHvaName} {spansHva}: HTML rebuild needed (lcntBuild cur)")
         verdict = "fail" if problems or silent else "ok"
         print(f"audioBuild: {verdict} frames={len(frames)} rec={counts['rec']} tts={counts['tts']}"
-              f" none={len(frames) - counts['rec'] - counts['tts']} ttsGenerated={generated} narrWritten={written}"
-              + (f" hidden={len(deck.hidden)}" if deck.hidden else ""))
+              + (f" sil={counts['sil']}" if counts['sil'] else "")
+              + f" none={len(frames) - sum(counts[each] for each in info.playable)} ttsGenerated={generated} narrWritten={written}"
+              + (f" hidden={len(deck.hidden)}" if deck.hidden else "")
+              + (f" spans={len(spans)}" if spans or spanProblems else "")
+              + (" htmlRebuild=needed" if spansHva in ("written", "removed") else ""))
         if verdict == "fail":
+            return failed(cmndOutcome)
+        return cmndOutcome.set(opError=b.OpError.Success, opResults=None)
+
+
+####+BEGIN: b:py3:cs:cmnd/classHead :cmndName "audioSpanTimeline" :extent "verify" :ro "cli" :comment "" :parsMand "" :parsOpt "" :argsMin 0 :argsMax 1 :pyInv ""
+""" #+begin_org
+*  _[[elisp:(blee:menu-sel:outline:popupMenu)][±]]_ _[[elisp:(blee:menu-sel:navigation:popupMenu)][Ξ]]_ [[elisp:(outline-show-branches+toggle)][|=]] [[elisp:(bx:orgm:indirectBufOther)][|>]] *[[elisp:(blee:ppmm:org-mode-toggle)][|N]]*  CmndSvc-   [[elisp:(outline-show-subtree+toggle)][||]] <<audioSpanTimeline>>  =verify= argsMax=1 ro=cli   [[elisp:(org-cycle)][| ]]
+#+end_org """
+class audioSpanTimeline(cs.Cmnd):
+    cmndParamsMandatory = [ ]
+    cmndParamsOptional = [ ]
+    cmndArgsLen = {'Min': 0, 'Max': 1,}
+
+    @cs.track(fnLoc=True, fnEntry=True, fnExit=True)
+    def cmnd(self,
+             rtInv: cs.RtInvoker,
+             cmndOutcome: b.op.Outcome,
+             argsList: typing.Optional[list[str]]=None,  # CsArgs
+    ) -> b.op.Outcome:
+
+        failed = b_io.eh.badOutcome
+        callParamsDict = {}
+        if self.invocationValidate(rtInv, cmndOutcome, callParamsDict, argsList).isProblematic():
+            return failed(cmndOutcome)
+        cmndArgsSpecDict = self.cmndArgsSpec()
+####+END:
+        self.cmndDocStr(f""" #+begin_org
+** [[elisp:(org-cycle)][| *CmndDesc:* | ]]  audioSpanTimeline <id>: the timeline to produce the span track (:audioSpanSrc, or span-<id>.mp3) against (music or narration): each frame's start, its voice-over and the gap after it, and the total. With no id, the spans of the deck. Read-only.
+        #+end_org """)
+        try:
+            p, deck, _ = deckFor(None)
+        except (ValueError, OSError) as err:
+            b_io.eh.problem_usageError(str(err))
+            return failed(cmndOutcome)
+        spans, problems = info.spansOf(p, deck)
+        for problem in problems:
+            print(f"  {problem}")
+        if not argsList:
+            for span in spans:
+                print(f"{span.id:24} {len(span.labels)} frames {span.labels[0]}..{span.labels[-1]}, timeline {mmss(span.totalMs)}")
+            if not spans and not problems:
+                print('no spans: mark frames with :audioSpan "<id>" in their frame dblock')
+            return cmndOutcome.set(opError=b.OpError.Success, opResults=None)
+        span = next((each for each in spans if each.id == argsList[0]), None)
+        if span is None:
+            b_io.eh.problem_usageError(f"no usable span {argsList[0]} (spans: {' '.join(each.id for each in spans) or 'none'})")
+            return failed(cmndOutcome)
+        track = info.spanTrack(p.audioDir, span)
+        print(f"span {span.id}: track {span.src}"
+              f" ({'present, ' + mmss(info.probeMs(track) or 0) if track.is_file() else 'not made yet'});"
+              f" advance {span.advanceMs} ms after each voice-over ({info.revealJsTail.name})")
+        print(f"{'label':28} {'start':>9} {'voice':>8} {'gap':>6} {'end':>9}")
+        for label, start, ms in zip(span.labels, span.startsMs, span.durationsMs):
+            print(f"{label:28} {start / 1000:9.3f} {ms / 1000:8.3f} {span.advanceMs / 1000:6.3f} {(start + ms) / 1000:9.3f}")
+        print(f"total {span.totalMs / 1000:.3f} s ({mmss(span.totalMs)}): from the first frame's start to the end of the last voice-over")
+        return cmndOutcome.set(opError=b.OpError.Success, opResults=None)
+
+
+####+BEGIN: b:py3:cs:cmnd/classHead :cmndName "silence" :extent "verify" :ro "cli" :comment "" :parsMand "" :parsOpt "" :argsMin 1 :argsMax 9999 :pyInv ""
+""" #+begin_org
+*  _[[elisp:(blee:menu-sel:outline:popupMenu)][±]]_ _[[elisp:(blee:menu-sel:navigation:popupMenu)][Ξ]]_ [[elisp:(outline-show-branches+toggle)][|=]] [[elisp:(bx:orgm:indirectBufOther)][|>]] *[[elisp:(blee:ppmm:org-mode-toggle)][|N]]*  CmndSvc-   [[elisp:(outline-show-subtree+toggle)][||]] <<silence>>  =verify= argsMin=1 argsMax=9999 ro=cli   [[elisp:(org-cycle)][| ]]
+#+end_org """
+class silence(cs.Cmnd):
+    cmndParamsMandatory = [ ]
+    cmndParamsOptional = [ ]
+    cmndArgsLen = {'Min': 1, 'Max': 9999,}
+
+    @cs.track(fnLoc=True, fnEntry=True, fnExit=True)
+    def cmnd(self,
+             rtInv: cs.RtInvoker,
+             cmndOutcome: b.op.Outcome,
+             argsList: typing.Optional[list[str]]=None,  # CsArgs
+    ) -> b.op.Outcome:
+
+        failed = b_io.eh.badOutcome
+        callParamsDict = {}
+        if self.invocationValidate(rtInv, cmndOutcome, callParamsDict, argsList).isProblematic():
+            return failed(cmndOutcome)
+        cmndArgsSpecDict = self.cmndArgsSpec()
+####+END:
+        self.cmndDocStr(f""" #+begin_org
+** [[elisp:(org-cycle)][| *CmndDesc:* | ]]  silence <ms> ...: write sil-<ms>.mp3 (silence, in the recordings' format) and sil-<ms>.length, for each duration in milliseconds; kept when already there. A frame plays one with audioSelect sil-<ms> <label> (e.g. a frame under a span track that has no voice-over of its own). Needs no disposition.gened.
+        #+end_org """)
+        if any(not each.isdigit() or int(each) == 0 for each in argsList):
+            b_io.eh.problem_usageError(f"silence: milliseconds, as positive integers: {' '.join(argsList)}")
+            return failed(cmndOutcome)
+        try:
+            p = info.paramsFromPlantPath()
+        except (ValueError, OSError) as err:
+            b_io.eh.problem_usageError(str(err))
+            return failed(cmndOutcome)
+        missing = info.missingPrograms(needTts=False)
+        if missing:
+            b_io.eh.problem_usageError(f"missing {'; '.join(missing)}")
+            return failed(cmndOutcome)
+        allWell = True
+        for each in argsList:
+            ms = int(each)
+            state, detail = info.silenceWrite(p.audioDir, ms)
+            if state == "failed":
+                b_io.eh.problem_usageError(f"sil-{ms}: {detail}")
+                allWell = False
+                continue
+            print(f"{info.silencePath(p.audioDir, ms, 'mp3').name:20} {state}" + (f" ({detail})" if detail else ""))
+        if not allWell:
             return failed(cmndOutcome)
         return cmndOutcome.set(opError=b.OpError.Success, opResults=None)
 
@@ -674,6 +847,7 @@ class ttsClean(cs.Cmnd):
         callParamsDict = {}
         if self.invocationValidate(rtInv, cmndOutcome, callParamsDict, argsList).isProblematic():
             return failed(cmndOutcome)
+        cmndArgsSpecDict = self.cmndArgsSpec()
 ####+END:
         self.cmndDocStr(f""" #+begin_org
 ** [[elisp:(org-cycle)][| *CmndDesc:* | ]]  Delete what ttsGenerate makes again: tts-<label>.*, the .length links to them, dangling .length links, leftovers and __pycache__ (with labels: those frames' tts and .length links only). Kept: recordings, every <label>.mp3 link (git keeps them; one to tts dangles until ttsGenerate), audioProc.spcs, .gitignore, ttsLexicon.
@@ -693,7 +867,7 @@ class ttsClean(cs.Cmnd):
 
 ####+BEGIN: b:py3:cs:cmnd/classHead :cmndName "audioClean" :extent "verify" :ro "cli" :comment "" :parsMand "" :parsOpt "" :argsMin 0 :argsMax 0 :pyInv ""
 """ #+begin_org
-*  _[[elisp:(blee:menu-sel:outline:popupMenu)][±]]_ _[[elisp:(blee:menu-sel:navigation:popupMenu)][Ξ]]_ [[elisp:(outline-show-branches+toggle)][|=]] [[elisp:(bx:orgm:indirectBufOther)][|>]] *[[elisp:(blee:ppmm:org-mode-toggle)][|N]]*  CmndSvc-   [[elisp:(outline-show-subtree+toggle)][||]] <<audioClean>>  =verify= argsMax=0 ro=cli   [[elisp:(org-cycle)][| ]]
+*  _[[elisp:(blee:menu-sel:outline:popupMenu)][±]]_ _[[elisp:(blee:menu-sel:navigation:popupMenu)][Ξ]]_ [[elisp:(outline-show-branches+toggle)][|=]] [[elisp:(bx:orgm:indirectBufOther)][|>]] *[[elisp:(blee:ppmm:org-mode-toggle)][|N]]*  CmndSvc-   [[elisp:(outline-show-subtree+toggle)][||]] <<audioClean>>  =verify= ro=cli   [[elisp:(org-cycle)][| ]]
 #+end_org """
 class audioClean(cs.Cmnd):
     cmndParamsMandatory = [ ]
@@ -704,16 +878,15 @@ class audioClean(cs.Cmnd):
     def cmnd(self,
              rtInv: cs.RtInvoker,
              cmndOutcome: b.op.Outcome,
-             argsList: typing.Optional[list[str]]=None,  # CsArgs
     ) -> b.op.Outcome:
 
         failed = b_io.eh.badOutcome
         callParamsDict = {}
-        if self.invocationValidate(rtInv, cmndOutcome, callParamsDict, argsList).isProblematic():
+        if self.invocationValidate(rtInv, cmndOutcome, callParamsDict, None).isProblematic():
             return failed(cmndOutcome)
 ####+END:
         self.cmndDocStr(f""" #+begin_org
-** [[elisp:(org-cycle)][| *CmndDesc:* | ]]  Delete all that audioBuild makes again: what ttsClean deletes, the .narr files, narrations.txt and every .length. Kept: rec-<label>.mp3, rec-<label>.textHash, every <label>.mp3 link, the planted files. Needs no disposition.gened.
+** [[elisp:(org-cycle)][| *CmndDesc:* | ]]  Delete all that audioBuild makes again: what ttsClean deletes, the .narr files, narrations.txt and every .length. Also the silences (sil-*: audioBuild writes again those that frames link to). Kept: rec-<label>.mp3, rec-<label>.textHash, every <label>.mp3 link, the planted files. Needs no disposition.gened.
         #+end_org """)
         try:
             p = info.paramsFromPlantPath()
@@ -730,7 +903,7 @@ class audioClean(cs.Cmnd):
 
 ####+BEGIN: b:py3:cs:cmnd/classHead :cmndName "audioOrphans" :extent "verify" :ro "cli" :comment "" :parsMand "" :parsOpt "clean" :argsMin 0 :argsMax 0 :pyInv ""
 """ #+begin_org
-*  _[[elisp:(blee:menu-sel:outline:popupMenu)][±]]_ _[[elisp:(blee:menu-sel:navigation:popupMenu)][Ξ]]_ [[elisp:(outline-show-branches+toggle)][|=]] [[elisp:(bx:orgm:indirectBufOther)][|>]] *[[elisp:(blee:ppmm:org-mode-toggle)][|N]]*  CmndSvc-   [[elisp:(outline-show-subtree+toggle)][||]] <<audioOrphans>>  =verify= argsMax=0 ro=cli   [[elisp:(org-cycle)][| ]]
+*  _[[elisp:(blee:menu-sel:outline:popupMenu)][±]]_ _[[elisp:(blee:menu-sel:navigation:popupMenu)][Ξ]]_ [[elisp:(outline-show-branches+toggle)][|=]] [[elisp:(bx:orgm:indirectBufOther)][|>]] *[[elisp:(blee:ppmm:org-mode-toggle)][|N]]*  CmndSvc-   [[elisp:(outline-show-subtree+toggle)][||]] <<audioOrphans>>  =verify= parsOpt=clean ro=cli   [[elisp:(org-cycle)][| ]]
 #+end_org """
 class audioOrphans(cs.Cmnd):
     cmndParamsMandatory = [ ]
@@ -742,13 +915,13 @@ class audioOrphans(cs.Cmnd):
              rtInv: cs.RtInvoker,
              cmndOutcome: b.op.Outcome,
              clean: typing.Optional[str]=None,  # Cs Optional Param
-             argsList: typing.Optional[list[str]]=None,  # CsArgs
     ) -> b.op.Outcome:
 
         failed = b_io.eh.badOutcome
         callParamsDict = {'clean': clean, }
-        if self.invocationValidate(rtInv, cmndOutcome, callParamsDict, argsList).isProblematic():
+        if self.invocationValidate(rtInv, cmndOutcome, callParamsDict, None).isProblematic():
             return failed(cmndOutcome)
+        clean = csParam.mappedValue('clean', clean)
 ####+END:
         self.cmndDocStr(f""" #+begin_org
 ** [[elisp:(org-cycle)][| *CmndDesc:* | ]]  The frame files of labels that are not in the deck (a frame renamed or removed), by label. --clean=tts deletes the orphans' tts files, .narr, .length and links to tts; recordings (rec-*) and wavs are only listed, never deleted.
@@ -793,6 +966,7 @@ class audioPlant(cs.Cmnd):
         callParamsDict = {}
         if self.invocationValidate(rtInv, cmndOutcome, callParamsDict, argsList).isProblematic():
             return failed(cmndOutcome)
+        cmndArgsSpecDict = self.cmndArgsSpec()
 ####+END:
         self.cmndDocStr(f""" #+begin_org
 ** [[elisp:(org-cycle)][| *CmndDesc:* | ]]  audioPlant <docDir>: <docDir>/audio/ with audioProc.spcs, .gitignore (git keeps the recordings and the links, not what is made again) and an empty ttsLexicon. A file already there is left alone.
@@ -841,12 +1015,17 @@ def examples_csu(planted: bool = True) -> None:
     cmnd('recordFrame', args="<label>", comment=" # silent rec-<label>.mp3 if none, the .narr path, audacity")
     cmnd('recFinalize', comment=" # .length and .textHash; a new recording is marked current")
     cmnd('recImport', comment=" # once, from mmUniteAudio.sh's <label>.wav")
-    cs.examples.menuChapter('*What plays: <label>.mp3 -> rec- or tts-*')
+    cs.examples.menuChapter('*What plays: <label>.mp3 -> rec-, tts- or sil-*')
     cmnd('audioSelect', args="rec", comment=" # recordings where there are some, tts elsewhere")
     cmnd('audioSelect', args="tts", comment=" # tts everywhere")
     cmnd('audioSelect', args="rec <label>", comment=" # one frame")
-    cmnd('audioReport', comment=" # per frame: plays, tts, rec, stale, format; total time")
+    cmnd('silence', args="24736", comment=" # sil-24736.mp3 and .length: silence in milliseconds")
+    cmnd('audioSelect', args="sil-24736 <label>", comment=" # a frame plays that silence (e.g. under a span track)")
+    cmnd('audioReport', comment=" # per frame: plays, tts, rec, stale, format; total time; spans")
     literal("ls -l *.mp3")
+    cs.examples.menuChapter('*Span tracks: :audioSpanSrc (or span-<id>.mp3) over frames marked :audioSpan*')
+    cmnd('audioSpanTimeline', comment=" # the spans of the deck")
+    cmnd('audioSpanTimeline', args="<id>", comment=" # each frame's start: the timeline to make the span's track against")
     cs.examples.menuChapter('*Cleaning (recordings and the <label>.mp3 links are always kept)*')
     cmnd('ttsClean', comment=" # what ttsGenerate makes again")
     cmnd('ttsClean', args="<label>", comment=" # one frame's tts")

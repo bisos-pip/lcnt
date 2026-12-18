@@ -56,8 +56,19 @@ from bisos.lcnt import lcntTtsInfo
 #   - When no Audacity runs, recordFrame presets its export (audacity.cfg): MP3, constant 192 kbps, into the
 #     document's audio/. Export is then Ctrl+Shift+E, Enter, Yes (replace).
 #
+# Added with the user, 2026-12-17 (bisos-pip/lcnt AI-WorkPlan.org Stage 7, 7.2 and 7.4):
+#   - A span track: one sound over consecutive frames (RevealAudioSpanSlides), superimposed on their
+#     voice-overs; music or narration alike. The source marks each frame of a span with
+#     \frameaudiospan{<id>}{<label>} (the frame dblock's :audioSpan); the track is span-<id>.mp3, made by
+#     whoever produces it (kept in git, as recordings are).
+#   - A frame's start in its span is the sum, over the span's earlier frames, of their .length plus the
+#     deck's advance (audio-slideshow's wait after a clip, read from revealJsTail.html). audioBuild writes
+#     the starts to audioSpans.hva, which HeVeA's beamer.hva reads; a timing change means an HTML rebuild.
+#
 
 sources = ("rec", "tts")
+silenceSource = "sil"         # sil-<ms>.mp3: a frame that plays silence (shared by frames, not per label)
+playable = sources + (silenceSource,)
 spcsName = "audioProc.spcs"
 seedName = "lcntAudio-seed.cs"
 lexiconName = "ttsLexicon"
@@ -206,7 +217,13 @@ def framesOf(src: pathlib.Path) -> typing.List[Frame]:
             body, pos = _braced(text, match.end())
             if current is not None:
                 frames[current].append(body)
-    return [Frame(label, spoken(" \n\n ".join(bodies))) for label, bodies in frames.items()]
+    return [Frame(label, spoken(" \n\n ".join(body for body in bodies if not _isPlaceholderNote(body))))
+            for label, bodies in frames.items()]
+
+
+def _isPlaceholderNote(body: str) -> bool:
+    """ The pnote the frame templates start with (Frame Notes\\ \par): not narration. """
+    return spoken(body) == "Frame Notes"
 
 
 def spoken(tex: str) -> str:
@@ -603,6 +620,8 @@ def linkedSource(audioDir: pathlib.Path, label: str) -> typing.Optional[str]:
     for source in sources:
         if target == f"{source}-{label}.mp3":
             return source
+    if silenceMsOf(target) is not None:
+        return silenceSource
     return None
 
 
@@ -650,6 +669,9 @@ def selectIfUnset(audioDir: pathlib.Path, label: str) -> typing.Optional[str]:
     now, as after a clean or a fresh clone; else the recording, else the tts. Also a missing <label>.length
     beside a link, and a link to a source that is not there with its .length (recordFrame's silent
     rec-<label>.mp3 in place of a deleted recording). Returns the source linked, or None when nothing changed. """
+    if linkedSource(audioDir, label) == silenceSource:
+        silenceRestore(audioDir, label)
+        return None
     state = playing(audioDir, label)
     if state in sources and has(audioDir, state, label):
         if path(audioDir, None, label, "length").exists():
@@ -662,6 +684,61 @@ def selectIfUnset(audioDir: pathlib.Path, label: str) -> typing.Optional[str]:
     if source and select(audioDir, label, source) is None:
         return source
     return None
+
+
+#
+# Silence: sil-<ms>.mp3 and sil-<ms>.length, which any frame's <label>.mp3 / .length can link to
+#
+
+_silenceRe = re.compile(r"sil-(\d+)\.mp3")
+
+
+def silenceMsOf(name: str) -> typing.Optional[int]:
+    """ ms of a sil-<ms>.mp3 name, else None. """
+    match = _silenceRe.fullmatch(name)
+    return int(match.group(1)) if match else None
+
+
+def silencePath(audioDir: pathlib.Path, ms: int, ext: str) -> pathlib.Path:
+    return audioDir / f"{silenceSource}-{ms}.{ext}"
+
+
+def silenceWrite(audioDir: pathlib.Path, ms: int) -> typing.Tuple[str, typing.Optional[str]]:
+    """ sil-<ms>.mp3 (recFormat) and sil-<ms>.length: ("unchanged" | "generated" | "failed", detail). The
+    .length is the encoded file's duration, which can differ from <ms> by an mp3 frame (detail says so). """
+    mp3, length = silencePath(audioDir, ms, "mp3"), silencePath(audioDir, ms, "length")
+    if mp3.is_file() and lengthMs(length) is not None:
+        return "unchanged", None
+    reason = mp3FromAudio(f"anullsrc=r={recFormat['sample_rate']}:cl=mono", mp3,
+                          ["-t", f"{ms / 1000}", *recMp3Args], inputArgs=["-f", "lavfi"])
+    if reason:
+        return "failed", reason
+    actual = probeMs(mp3)
+    if actual is None:
+        return "failed", f"{mp3.name}: no duration (ffprobe)"
+    writeLength(length, actual)
+    return "generated", None if actual == ms else f"encoded {actual} ms"
+
+
+def selectSilence(audioDir: pathlib.Path, label: str, ms: int) -> typing.Optional[str]:
+    """ <label>.mp3 and <label>.length -> sil-<ms>.*, written first if needed. None, or why not. """
+    for ext in ("mp3", "length"):
+        link = path(audioDir, None, label, ext)
+        if link.exists() and not link.is_symlink():
+            return f"{link.name} is a file, not a link: left alone"
+    state, detail = silenceWrite(audioDir, ms)
+    if state == "failed":
+        return detail
+    for ext in ("mp3", "length"):
+        _relink(path(audioDir, None, label, ext), silencePath(audioDir, ms, ext).name)
+    return None
+
+
+def silenceRestore(audioDir: pathlib.Path, label: str) -> typing.Optional[str]:
+    """ For a <label>.mp3 linked to sil-<ms>.mp3: write that silence again if it is gone (after audioClean,
+    or in a fresh clone: sil-* is not in git) and link the .length. None, or why not. """
+    ms = silenceMsOf(os.readlink(path(audioDir, None, label, "mp3")))
+    return selectSilence(audioDir, label, ms) if ms is not None else None
 
 
 #
@@ -698,11 +775,171 @@ def narrationsWrite(audioDir: pathlib.Path, frames: typing.List[Frame]) -> typin
 
 
 #
+# Span tracks (RevealAudioSpanSlides)
+#
+
+spansHvaName = "audioSpans.hva"
+revealJsTail = pathlib.Path("/bisos/apps/defaults/web/revealJs/bxDblock/revealJsTail.html")
+_spanMarkRe = re.compile(r"\\frameaudiospan(?:\[([^\]]*)\])?\{([^{}]*)\}\{([^{}]*)\}")
+_advanceRe = re.compile(r"\baudio\s*:\s*\{[^}]*?\badvance\s*:\s*(-?\d+)", re.S)
+
+
+def spanSrcDefault(spanId: str) -> str:
+    """ The track of a span without :audioSpanSrc, relative to audio/. """
+    return f"span-{spanId}.mp3"
+
+
+def spanTrack(audioDir: pathlib.Path, span: "Span") -> pathlib.Path:
+    return audioDir / span.src
+
+
+def spanSrcProblem(src: str) -> typing.Optional[str]:
+    """ Why a :audioSpanSrc is refused (it must stay inside audio/), or None. """
+    parts = pathlib.PurePosixPath(src).parts
+    if not src or src.startswith("/") or ".." in parts:
+        return f"src {src!r} must be a path inside audio/ (relative, no ..)"
+    return None
+
+
+def spanMarksOf(src: pathlib.Path) -> typing.Tuple[typing.Dict[str, str], typing.Dict[str, str], typing.List[str]]:
+    """ label -> span id and span id -> src (relative to audio/), from the \\frameaudiospan[<src>]{<id>}{<label>}
+    of the source (a frame appears twice in the source, htmlonly and verblatex, with the same mark).
+    Problems: a frame marked with two spans, a span with two srcs, a src outside audio/. """
+    marks: typing.Dict[str, str] = {}
+    srcs: typing.Dict[str, str] = {}
+    problems: typing.List[str] = []
+    for match in _spanMarkRe.finditer(sourceExpanded(src)):
+        spanSrc, spanId, label = (match.group(1) or "").strip(), match.group(2).strip(), match.group(3).strip()
+        if label in marks and marks[label] != spanId:
+            problems.append(f"span {marks[label]}: {label} is also marked span {spanId}")
+            continue
+        marks[label] = spanId
+        if spanSrc:
+            if spanSrcProblem(spanSrc):
+                problems.append(f"span {spanId}: {spanSrcProblem(spanSrc)}")
+            elif srcs.get(spanId, spanSrc) != spanSrc:
+                problems.append(f"span {spanId}: two srcs, {srcs[spanId]} and {spanSrc}")
+            else:
+                srcs[spanId] = spanSrc
+    return marks, srcs, problems
+
+
+def revealAdvanceMs(tail: pathlib.Path = revealJsTail) -> int:
+    """ audio-slideshow's advance (ms after a clip before the next slide) in the deck's revealJsTail.html;
+    0 (its default) when not found. A negative advance (no advancing) counts as 0. """
+    try:
+        match = _advanceRe.search(tail.read_text())
+    except OSError:
+        return 0
+    return max(int(match.group(1)), 0) if match else 0
+
+
+@dataclasses.dataclass
+class Span:
+    id: str
+    labels: typing.List[str]            # in deck order, consecutive
+    durationsMs: typing.List[int]       # each frame's voice-over (.length)
+    advanceMs: int
+    src: str                            # the track, relative to audio/: :audioSpanSrc or span-<id>.mp3
+
+    @property
+    def startsMs(self) -> typing.List[int]:
+        starts, t = [], 0
+        for ms in self.durationsMs:
+            starts.append(t)
+            t += ms + self.advanceMs
+        return starts
+
+    @property
+    def totalMs(self) -> int:
+        """ From the first frame's start to the end of the last frame's voice-over. """
+        return sum(self.durationsMs) + self.advanceMs * (len(self.durationsMs) - 1)
+
+
+def spansOf(p: AudioParams, deck: Deck) -> typing.Tuple[typing.List[Span], typing.List[str]]:
+    """ The deck's spans, each with its frames' durations, and the problems that disable a span: frames
+    not consecutive in the deck, a frame in two spans, a frame of a span not in the deck or playing no audio. """
+    marks, srcs, problems = spanMarksOf(p.docSrc)
+    order = [frame.label for frame in deck.frames]
+    advance = revealAdvanceMs()
+    byId: typing.Dict[str, typing.List[str]] = {}
+    for label, spanId in marks.items():
+        byId.setdefault(spanId, [])
+        if label not in order:
+            problems.append(f"span {spanId}: {label} is not in the deck")
+    for label in order:
+        if label in marks:
+            byId[marks[label]].append(label)
+    spans: typing.List[Span] = []
+    for spanId, labels in byId.items():
+        if not labels:
+            continue
+        broken = []
+        indices = [order.index(label) for label in labels]
+        if indices != list(range(indices[0], indices[0] + len(indices))):
+            broken.append(f"span {spanId}: its frames are not consecutive in the deck ({' '.join(labels)})")
+        durations = []
+        for label in labels:
+            ms = lengthMs(path(p.audioDir, None, label, "length")) if playing(p.audioDir, label) in playable else None
+            if ms is None:
+                broken.append(f"span {spanId}: {label} plays no audio (a span's times come from its frames' .length)")
+            durations.append(ms or 0)
+        if any(each.startswith(f"span {spanId}:") for each in problems):
+            broken.append(f"span {spanId}: disabled")
+        if broken:
+            problems += broken
+            continue
+        spans.append(Span(spanId, labels, durations, advance, srcs.get(spanId, spanSrcDefault(spanId))))
+    return spans, problems
+
+
+def _seconds(ms: int) -> str:
+    return f"{ms / 1000:.3f}".rstrip("0").rstrip(".")
+
+
+def spansHvaText(spans: typing.List[Span]) -> str:
+    lines = ["% Written by audioProc.spcs -i audioBuild (bisos.lcnt); read by HeVeA's beamer.hva. Do not edit.",
+             "% Each span's track (audio/<src>) and each frame's start in it, in seconds."]
+    for span in spans:
+        lines.append(f"% span {span.id}: {len(span.labels)} frames, advance {span.advanceMs} ms, total {_seconds(span.totalMs)} s")
+        lines.append(f"\\@namedef{{audioSpanSrc@{span.id}}}{{audio/{span.src}}}")
+        for label, start in zip(span.labels, span.startsMs):
+            lines.append(f"\\@namedef{{audioSpanStart@{label}}}{{{_seconds(start)}}}")
+    return "\n".join(lines) + "\n"
+
+
+def spansHvaWrite(audioDir: pathlib.Path, spans: typing.List[Span]) -> str:
+    """ audioSpans.hva for these spans: "written", "unchanged", "removed" (no span now) or "none". """
+    hva = audioDir / spansHvaName
+    if not spans:
+        if hva.exists():
+            hva.unlink()
+            return "removed"
+        return "none"
+    text = spansHvaText(spans)
+    try:
+        if hva.read_text() == text:
+            return "unchanged"
+    except OSError:
+        pass
+    writeText(hva, text)
+    return "written"
+
+
+def revealHtmlOf(p: AudioParams) -> pathlib.Path:
+    """ The built Reveal deck: revealJsBase/<docSrc stem>.html. """
+    return p.docDir / "revealJsBase" / f"{p.docSrc.stem}.html"
+
+
+#
 # Cleaning
 #
 
 def _ownLabel(name: str) -> typing.Optional[str]:
-    """ The label of a frame file: <source>-<label>.<ext> or <label>.<mp3|length|narr|textHash|wav>. """
+    """ The label of a frame file: <source>-<label>.<ext> or <label>.<mp3|length|narr|textHash|wav>.
+    Not a span track (span-<id>.mp3) or a silence (sil-<ms>.*). """
+    if name.startswith(("span-", f"{silenceSource}-")):
+        return None
     match = re.fullmatch(r"(?:(?:rec|tts)-)?(.+)\.(mp3|length|narr|textHash|wav)", name)
     return match.group(1) if match else None
 
@@ -734,14 +971,17 @@ def ttsCleanPaths(audioDir: pathlib.Path,
 
 
 def audioCleanPaths(audioDir: pathlib.Path) -> typing.List[pathlib.Path]:
-    """ All that the tool makes again: what ttsClean removes, the .narr files, narrations.txt and every
-    .length (rec-<label>.length too, and the links). Never rec-<label>.mp3, rec-<label>.textHash or a
-    <label>.mp3 link. """
+    """ All that the tool makes again: what ttsClean removes, the silences (sil-*), the .narr files,
+    narrations.txt and every .length (rec-<label>.length too, and the links). Never rec-<label>.mp3,
+    rec-<label>.textHash or a <label>.mp3 link. """
     found = ttsCleanPaths(audioDir)
+    found += sorted(audioDir.glob(f"{silenceSource}-*"))
     found += sorted(audioDir.glob("*.narr"))
     if (audioDir / narrationsName).exists():
         found.append(audioDir / narrationsName)
     found += [each for each in sorted(audioDir.glob("*.length")) if each not in found]
+    if (audioDir / spansHvaName).exists():
+        found.append(audioDir / spansHvaName)
     return found
 
 
@@ -809,6 +1049,7 @@ lcntAudio_seedInfo.setup(
 gitignoreTemplate = """# Kept in git: rec-<label>.mp3 and rec-<label>.textHash (the recordings) and the <label>.mp3 links
 # (what plays). Made again by audioProc.spcs -i audioBuild: the tts, the lengths, the narration text.
 tts-*
+sil-*
 *.length
 *.narr
 narrations.txt
@@ -817,6 +1058,7 @@ narrations.txt
 .*.lnk
 .tts-*
 __pycache__/
+audioSpans.hva
 """
 
 lexiconTemplate = """# term = how to say it  (whole words, case-sensitive; applied to tts only)

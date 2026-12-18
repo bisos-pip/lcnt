@@ -30,8 +30,20 @@ Fill in the sections below when asked to update, following the structure provide
   functional specs (the plugin; its LCNT driver), [[7.3]] the plugin, implemented: =revealAudioSpanSlides/=
   at the top of this repo (=plugin.js= 0.1.0, =README.md=, MIT =LICENSE=, =package.json=, =demo/=, =test/=).
   =test/run.sh= (headless Chrome, a local server with byte ranges) passes 23 checks; both demos run from
-  =file://=. Not listened to (no sound device here), Firefox not tried, not on npm. [[7.4]] (the LCNT
-  driver: =:audioSpan=, =audioSpans.hva=, =beamer.hva=, the =revealJs-sbom.pcs= link) not started.
+  =file://=. Not listened to (no sound device here), Firefox not tried, not on npm. [[7.4]], the LCNT
+  driver, implemented (across five repos): the frame dblock's =:audioSpan= (blee/env3), HeVeA's
+  =beamer.hva= (bxlcnt/bxtex and its =bxdpt= copy), =revealJsTail.html= (bisos/defaults), and here
+  =audioBuild= writing =audioSpans.hva=, =audioReport=, =audioSpanTimeline=, the optional plugin link.
+  Tested end to end on a scratch document (HeVeA, an assembled deck played headless).
+- 2026-12-18: [[7.6]], first real use in photosAudioSpan-yalda (bro_lcntBases-rawBisos, its Stage 2):
+  =:audioSpanSrc= (a span's track, relative to =audio/=; default =span-<id>.mp3=), spans on image, photo and
+  album frames, =silence <ms>= and =audioSelect sil-<ms>= (a third source, =sil=), the release copying the
+  span tracks (bisos/lcnt). The yalda deck (2 spans over 11 of 12 slides) built and played headless as
+  designed; not listened to. The plugin link is made on this host. The change spans six repos: here,
+  blee/env3, bxlcnt/bxtex, bro_lcntBases-rawBisos, bisos/lcnt, bisos/defaults (7.4). Open: [[7.7]]
+  (=spanFit=, fit a span's silences to its track after a narration changes); Stage 1 bugs
+  [[lcntBuildExtentUnbound]] (=lcntBuild cur= without =-p extent=) and [[albumElRtlQuotes]] (the album
+  =.el= generator's unescaped quotes). A full test with listening is to be done on another box.
 - 2026-12-02 (from a bisos-pip/b session, not released): WorkPlan 4.18. =recordFrame <label>= records
   any frame from a silent =rec-<label>.mp3= and opens it in Audacity with its export preset
   (=audacity.cfg=); =recordCmnds= lists those commands with each frame's state; a placeholder is never
