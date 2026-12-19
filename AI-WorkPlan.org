@@ -974,119 +974,22 @@ presentation); not marked DONE; awaiting the user's review.
 ** -
 
 
-* Stage 7: RevealAudioSpanSlides and its LCNT Driver
+* Stage 7: The LCNT Driver of RevealAudioSpanSlides
 
 <<Stage 7>>
 
 Goal: Build
- <<Stage 7.1>> a general purpose RevealAudioSpanSlides package and
- <<Stage 7.2>> its corresponding LCNT driver
+ <<Stage 7.2>> the LCNT driver of RevealAudioSpanSlides, a reveal.js plugin that plays a sound track
+ across a span of slides. The plugin is a package of its own, =bisos-web/revealAudioSpanSlides=; its
+ spec, implementation and evolution are in that repo's AI-WorkPlan.org (Stage 2: spec 2.1,
+ implementation 2.2; Stage 3: a pure dispenser). Here: producing its attributes from LCNT sources.
 
 * Stage 7 TODOs
 ** +
-** TODO [#A] <<7.1>> Produce a functional spec of [[Stage 7.1]]  :aiAndMe:
------ AI Results: ------
-2026-12-17 (Claude, from a bisos-pip/b session). The spec, as agreed with Mohsen in discussion; for review
-before [[7.3]].
-
-*** What it is
-A reveal.js plugin that plays a second sound track, a /span track/, over a run of consecutive slides,
-superimposed on whatever else plays (typically RevealAudioSlideshow's per-slide voice-overs). It does not
-know what the track holds: music, a narration across slides, ambience. Fades, volume and mixing belong to
-whoever produces the track. It is independent of LCNT: its whole input is three HTML attributes. LCNT is
-one producer of those attributes ([[7.2]]).
-
-*** Decided (Mohsen, 2026-12-17)
-- MIT licence; a separate package, kept for now in this repo, top-level directory =revealAudioSpanSlides/=
-  (not under =py3/=), so it can later become its own repository (=git subtree split=).
-- Attributes only, no configuration object for the timing: when the timing changes, the HTML is rebuilt.
-- Re-sync on every slide change; no option for it (a paused track moves silently).
-- The track starts when the deck reaches the span, plays to its end unless interrupted, and an
-  interruption ends where uninterrupted play would have been: the start of the slide landed on.
-
-*** Names
-| Plugin object (global)  | =RevealAudioSpanSlides=, plugin id =audio-span-slides=  |
-| Configuration key       | =audioSpan=                                         |
-| Attributes              | =data-audio-span=, =data-audio-span-src=, =data-audio-span-start= |
-| npm name (when published) | =reveal.js-audio-span-slides=                     |
-| Files                   | =plugin.js=, =package.json=, =README.md=, =LICENSE=, =demo/=, =test/= |
-A plain script that defines a global, loaded by =<script>= (as audio-slideshow); no build step. Targets
-reveal.js 4 to 6 (BISOS uses 6.0.2).
-
-*** Markup
-On each =<section>= of a span:
-| Attribute                       | Where                       | Value                                     |
-|---------------------------------+-----------------------------+-------------------------------------------|
-| =data-audio-span="<id>"=          | every slide of the span     | the span's name, unique in the deck       |
-| =data-audio-span-src="<url>"=     | at least one slide of it    | the track (any format the browser plays)  |
-| =data-audio-span-start="<sec>"=   | every slide of the span     | seconds into the track where this slide begins |
-
-: <section data-audio-span="intro" data-audio-span-src="audio/span-intro.mp3" data-audio-span-start="0">
-: <section data-audio-span="intro" data-audio-span-start="14.2">
-: <section data-audio-span="intro" data-audio-span-start="31.7">
-
-Rules, checked at start-up (a broken span is disabled with a console warning; the rest of the deck works):
-- A span's slides are consecutive in deck order (=Reveal.getSlides()=, vertical slides included).
-- A slide belongs to at most one span. Two spans may be adjacent.
-- =data-audio-span-src=: when on several slides of the span, they must agree.
-- =data-audio-span-start=: on every slide, a number >= 0, non-decreasing along the span. The first need
-  not be 0 (a span may begin partway into its track).
-
-*** Options (=Reveal.initialize({ audioSpan: {...} })=)
-| Option            | Default  | Meaning                                                              |
-|-------------------+----------+----------------------------------------------------------------------|
-| =resyncThreshold= | =0.3=    | seconds of drift tolerated at a slide change before the track is moved |
-| =follow=          | ='auto'= | what says the deck is playing: ='audioSlideshow'=, ='autoSlide'=, ='none'=, ='auto'= |
-| =debug=           | =false=  | log each decision to the console (used by the tests)                 |
-
-*** Behaviour
-The plugin keeps one audio element per span, created at start-up, and acts on reveal.js's =ready= and
-=slidechanged= events. Let /S/ be the span of the slide now shown (or none) and /t/ that slide's start.
-
-| Slide change                  | Action                                                             |
-|-------------------------------+--------------------------------------------------------------------|
-| into a span (from outside, or from another span) | stop the old track; move S's track to /t/; play it if the deck is playing |
-| within the same span          | if the track is more than =resyncThreshold= from /t/, move it to /t/ |
-| out of all spans              | stop the track                                                     |
-- Forward, back, jumps (menu, overview, slide number) are all slide changes: navigation lands on /t/,
-  where uninterrupted play would have been when that slide began. Normal auto-play drift is corrected
-  the same way.
-- The track plays to its end. If it ends before the span does, the rest of the span is silent; if the
-  span ends first, the track is stopped. Making them fit is the producer's job.
-- A slide whose /t/ is past the end of the track: silent.
-- Fragments are ignored: they do not change the slide.
-- Print mode (=?print-pdf=): the plugin does nothing.
-
-*** Following the deck's play and pause
-The track plays while the deck plays and pauses while it pauses. What "the deck plays" means (=follow=):
-- ='audioSlideshow'=: while one of RevealAudioSlideshow's audio elements (in its =.audio-controls=) plays.
-  Two of its pauses are not the user's and are ignored: the pause at the end of each clip (the gap before
-  the next slide, its =advance=), and the pause-then-play of a slide change. So a pause counts only when no
-  voice-over has started again within about 0.3 s, and a clip's end counts as playing.
-- ='autoSlide'=: while reveal.js's own auto-slide runs (=autoslidepaused= / =autoslideresumed=).
-- ='none'=: plays whenever a span's slide is shown.
-- ='auto'=: ='audioSlideshow'= if its =.audio-controls= exists at =ready=, else ='autoSlide'= if
-  =autoSlide= is configured, else ='none'=.
-- In every mode, reveal.js's own pause (the =B= / =.= key, =paused= / =resumed= events) pauses the track too.
-
-Browser autoplay rules: a =play()= refused before the viewer's first click or key press is retried on
-that first interaction, if the track should still be playing.
-
-*** Not in scope
-Volume, fades, ducking, looping, a player bar of its own, per-fragment timing, recording, generating
-tracks or timelines (that is the producer's: for LCNT, [[7.2]]).
-
-*** Testing ([[7.3]])
-- =demo/=: three or four slides, a generated track whose sections are audibly distinct (tones), with and
-  without audio-slideshow; it doubles as the README's example.
-- =test/=: the same deck driven by a script (navigate in, within, back, out, jump into the middle, pause)
-  that reports the track's position at each step against the expected /t/; run in headless Chrome with
-  =--autoplay-policy=no-user-gesture-required=. No sound device here: listening is Mohsen's step.
-
 ** TODO [#A] <<7.2>> Produce a functional spec of [[Stage 7.2]] :aiAndMe:
 ----- AI Results: ------
-2026-12-17 (Claude, from a bisos-pip/b session). The spec of the LCNT driver of [[7.1]], for review
-before [[7.4]]. The driver produces the plugin's three attributes; the plugin knows nothing of LCNT.
+2026-12-17 (Claude, from a bisos-pip/b session). The spec of the LCNT driver of RevealAudioSpanSlides
+(the plugin's spec (=bisos-web/revealAudioSpanSlides= AI-WorkPlan.org 2.1)), for review before [[7.4]]. The driver produces the plugin's three attributes; the plugin knows nothing of LCNT.
 
 *** How a frame's audio reaches the HTML today (traced)
 1. The frame dblock (=dblock-lcnt-latex-pres.el=, blee/env3; its =:audio= parameter, "labeled" for the
@@ -1159,7 +1062,8 @@ So the span attributes follow the same route as =data-audio-src=: a macro stored
   the track was last modified; the producer decides.
 
 *** Install and release
-- The plugin from the repo's =revealAudioSpanSlides/= ([[7.1]]): =revealJs-sbom.pcs= makes the link
+- The plugin from the clone of its repo, =/bisos/git/bxRepos/bisos-web/revealAudioSpanSlides=:
+  =revealJs-sbom.pcs= makes the link
   =/usr/local/lib/node_modules/reveal.js-audio-span-slides= to it (=revealJsBase/node_modules= already
   points there); =toolchainCheck= checks the link. From npm once published (decided: separate package
   for now).
@@ -1169,7 +1073,8 @@ So the span attributes follow the same route as =data-audio-src=: a macro stored
 *** Repos [[7.4]] touches
 | Repo                              | What                                                          |
 |-----------------------------------+---------------------------------------------------------------|
-| bisos-pip/lcnt                    | =audioProc.spcs= (=lcntAudio_*=): times, =audioSpans.hva=, timeline, report, checks; =revealJs-sbom.pcs= link; the plugin itself ([[7.3]]) |
+| bisos-pip/lcnt                    | =audioProc.spcs= (=lcntAudio_*=): times, =audioSpans.hva=, timeline, report, checks; =revealJs-sbom.pcs= link |
+| bisos-web/revealAudioSpanSlides   | the plugin itself (its AI-WorkPlan.org 2.2)                   |
 | blee/env3                         | =dblocks/dblock-lcnt-latex-pres.el=: =:audioSpan= on the frame dblocks |
 | bxlcnt/bxtex                      | =hevea/macros/beamer.hva=; =tex/macros/bystarpresentation.sty=, =bystararticle.sty= |
 | bxlcnt/bro_lcntBases-rawBisos     | =bxdpt/hevea/macros/beamer.hva= (the fallback copy); then a test span in a document |
@@ -1178,43 +1083,6 @@ So the span attributes follow the same route as =data-audio-src=: a macro stored
 *** Not in scope
 Making the track (Audacity, a mixer, a music source), spans in the PDF / Impressive, fragments.
 Verified by reading the files named above, not by a build.
-
-** TODO [#A] <<7.3>> Implement [[7.1]]  :aiAndMe:
------ AI Results: ------
-2026-12-17 (Claude, from a bisos-pip/b session). Implemented and tested headless; not yet listened to.
-- =revealAudioSpanSlides/= (top level of this repo, MIT, untracked until committed):
-  | =plugin.js=      | the plugin, 0.1.0, a plain script defining =RevealAudioSpanSlides= (no build step) |
-  | =package.json=   | npm metadata, =reveal.js-audio-span-slides=, MIT, peer reveal.js >= 4 (not published) |
-  | =README.md=      | markup, options, behaviour, demo and test                         |
-  | =LICENSE=        | MIT, Mohsen BANAN                                                 |
-  | =demo/=          | =index.html= (voice-overs plus a span), =autoslide.html= (reveal.js auto-slide, no audio-slideshow); reveal.js 6.0.2 and reveal.js-plugins 4.6.0 from jsDelivr |
-  | =test/=          | =makeAudio.sh= (tones by ffmpeg, into =test/audio/=, ignored by git), =test.html= + =test.js= (a ten-slide deck and the scenario), =run.sh= |
-- =test/run.sh= serves the package on a local port (with byte ranges: without them Chrome cannot seek
-  a track and every jump lands at 0), runs headless Chrome (=--autoplay-policy=no-user-gesture-required=;
-  no sound device here, Chrome plays to a null output in real time) and reads the page's result. 23
-  checks: start-up (span C, not consecutive, disabled with a warning; follow mode), auto-play across
-  span A (three slides) and span B (two, its 2.5 s track ending early), stopping at the slide with
-  =data-audio-advance="-1"=, jumps into the middle of A and B while stopped, playing from there, a slide
-  change by hand while playing, reveal.js's pause and resume, leaving a span. Passed on three runs.
-  Drift under auto-play stayed under 0.1 s (2.508 for 2.5, 5.09 for 5.0, 2.017 for 2.0), so no re-sync
-  was needed.
-- Both demos opened as files (=file://=) in headless Chrome: the plugin starts, in the right mode, and
-  the auto-slide demo stays in sync (2.384 for 2.5).
-- Found by the test and fixed, beyond the spec of [[7.1]]:
-  - When auto-play stops (the last clip ends and nothing follows), the spec's "a clip's end counts as
-    playing" kept the track playing after a later jump. Now a clip's end counts as a stop when no clip
-    starts within audio-slideshow's advance (the slide's =data-audio-advance=, else its config) plus 1 s.
-  - A slide change by hand pauses the voice-over (=autoplay: false=: audio-slideshow does not start the
-    next clip); the track went on for the 0.3 s it takes to tell that pause from a clip change and
-    stopped 0.2 s past the slide's start. Now it is put back at the start of the slide landed on.
-  - reveal.js paused and resumed within 0.3 s: the track played although the voice-over stayed paused.
-    A resume now waits for a pending pause decision.
-  Earlier in the discussion Claude said that a slide change by hand while playing starts the next
-  voice-over; that holds only with audio-slideshow's =autoplay: true=. The deck here has =false=, so a
-  jump stops the deck; the behaviour above covers both.
-- Not done: listening (Mohsen's, on a host with sound); Firefox (only Chrome tested); publishing to
-  npm (decided: not now); the BISOS install ([[7.4]]).
-
 
 ** TODO [#A] <<7.4>> Implement [[7.2]] :aiAndMe:
 ----- AI Results: ------
@@ -1225,7 +1093,7 @@ a scratch document, then on a real one in 7.6 (photosAudioSpan-yalda).
   | bxlcnt/bxtex                  | =hevea/macros/beamer.hva=: =\frameaudiospan= stored per frame (reset by =\begin{frame}=), =\frametitle= prints =data-audio-span=, =-src= (=audio/span-<id>.mp3=) and =-start= (from =audioSpanStart@<label>=, omitted when undefined); =\AtBeginDocument= inputs =audio/audioSpans.hva= when it exists (=\@iffileexists=). =tex/macros/bystarpresentation.sty=, =bystararticle.sty=: =\frameaudiospan= empty |
   | bxlcnt/bro_lcntBases-rawBisos | =bxdpt/hevea/macros/beamer.hva=: the same file (the fallback copy)  |
   | bisos/defaults                | =web/revealJs/bxDblock/revealJsTail.html=: loads =node_modules/reveal.js-audio-span-slides/plugin.js=; =RevealAudioSpanSlides= in the plugins list only when it loaded, so a host without it still shows its decks |
-  | bisos-pip/lcnt                | =lcntAudio_seedInfo.py=: span marks from the source, the deck's =advance= from =revealJsTail.html= (500 ms), =Span= (starts, total), =spansOf= (the checks), =audioSpans.hva= (written only when changed, removed when no span), =span-<id>.mp3= not an orphan, =audioSpans.hva= in the cleans and the planted =.gitignore=. =lcntAudio_csu.py=: =audioBuild= writes the starts, reports each span, fails on a broken one, and adds =spans== and =htmlRebuild=needed= to its verdict line; =audioReport= reports the spans (track against timeline, HTML stale); new =audioSpanTimeline [<id>]=. =lcntMultiMediaInfo.py=, =revealJs-sbom.pcs=, =lcntMultiMedia-assemble.cs=: the optional link =/usr/local/lib/node_modules/reveal.js-audio-span-slides= -> the repo's =revealAudioSpanSlides/= (made only where the repo is cloned; reported by =toolchainCheck=, not part of its verdict) |
+  | bisos-pip/lcnt                | =lcntAudio_seedInfo.py=: span marks from the source, the deck's =advance= from =revealJsTail.html= (500 ms), =Span= (starts, total), =spansOf= (the checks), =audioSpans.hva= (written only when changed, removed when no span), =span-<id>.mp3= not an orphan, =audioSpans.hva= in the cleans and the planted =.gitignore=. =lcntAudio_csu.py=: =audioBuild= writes the starts, reports each span, fails on a broken one, and adds =spans== and =htmlRebuild=needed= to its verdict line; =audioReport= reports the spans (track against timeline, HTML stale); new =audioSpanTimeline [<id>]=. =lcntMultiMediaInfo.py=, =revealJs-sbom.pcs=, =lcntMultiMedia-assemble.cs=: the optional link =/usr/local/lib/node_modules/reveal.js-audio-span-slides= -> the clone of =bisos-web/revealAudioSpanSlides= (made only where it is cloned; reported by =toolchainCheck=, not part of its verdict) |
 - Decided while implementing:
   - HeVeA has no =\@isundefined= for a computed name; an undefined =\@nameuse= expands to empty with a
     warning naming the frame, so a missing start is visible in the HeVeA log and omitted from the HTML.
@@ -1335,6 +1203,36 @@ Test on yalda: change the yalda-2025 narration, =ttsGenerate=, =spanFit=; both s
 within one advance of their tracks; the headless play test (=yaldaPlay.py=-style) passes.
 ----- AI Results: ------
 
+** TODO [#A] <<7.8>> A mixed span track made by the build: music lowered under narration, normalized, faded :aiAndMe:
+SCHEDULED: <2026-12-18 Fri>
+:PROPERTIES:
+:ORIGIN: Mohsen
+:IMPORTANCE: Medium
+:REPO: /bxRepos/bisos-pip/lcnt
+:END:
+Decided 2026-12-18, after listening to photosAudioSpan-yalda on a physical box: where a frame's
+narration and its span's track play together (yalda slide 10, =yalda4=), the music is too loud. The
+mix belongs in the files, not in the plugin
+(=bisos-web/revealAudioSpanSlides= AI-WorkPlan.org 3.1), and it is made by the build, not by hand:
+narration lengths change with each =\pnote= edit, tts regeneration or recording (as the silences
+do, [[7.7]]), so a hand mix goes stale silently.
+- =audioBuild= (or a verb it calls, e.g. =spanMix=) writes, per span, a mixed copy of the track,
+  e.g. =span/yalda4.mix.mp3=, from the original (which stays the source):
+  - the music lowered by a set amount in each narration window: from each narrated frame's
+    start in the span (=audioSpans.hva=) for its =.length=, with short ramps in and out (ffmpeg
+    =volume= with =enable= windows, or an envelope);
+  - loudness normalized to a target (ffmpeg =loudnorm=);
+  - a fade-out at the span's end, the one boundary known at build time.
+- The dispenser is given the mixed copy (=audioSpanSrc@<id>= in =audioSpans.hva=); the release
+  copies it ([[7.6]]'s =vis_releaseAudioResolve=).
+- Recomputed when a narration, a track, or the parameters change (a hash beside it, as =.textHash=).
+- Parameters: duck level (dB), ramp (ms), loudness target, fade length; defaults, per document
+  overridable (a file parameter in =audio/=). To decide: per span as well?
+- Ignored by git: =*.mix.mp3= (=audio/.gitignore= template).
+- Not here: narration mixed into the span track (one stream; the frames play silence). Considered
+  and set aside: it loses each frame's voice-over as a separate piece.
+Test on yalda: slide 10 narration audible over =yalda4=; listen on a box with sound.
+----- AI Results: ------
 
 ** -
 

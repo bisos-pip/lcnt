@@ -126,10 +126,10 @@ revealNpmPkgs: typing.List[typing.Tuple[str, str]] = [
 ]
 # The HTML loads the menu as reveal.js-plugins/menu/: (the link, its relative target)
 revealMenuLink = (os.path.join(revealNodeModules, "reveal.js-plugins", "menu"), "../reveal.js-menu")
-# RevealAudioSpanSlides (AI-WorkPlan Stage 7): kept in this repo, not yet on npm, so linked from the repo
-# where it is cloned. Optional: revealJsTail.html loads the deck without it.
+# RevealAudioSpanSlides (AI-WorkPlan Stage 7): its own repo, bisos-web/revealAudioSpanSlides, not yet on
+# npm, so linked from where that repo is cloned. Optional: revealJsTail.html loads the deck without it.
 revealSpanLink = (os.path.join(revealNodeModules, "reveal.js-audio-span-slides"),
-                  "/bisos/git/bxRepos/bisos-pip/lcnt/revealAudioSpanSlides")
+                  "/bisos/git/bxRepos/bisos-web/revealAudioSpanSlides")
 revealCommands = ["node", "npm"]
 
 

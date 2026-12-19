@@ -26,11 +26,9 @@ Note to a fresh Claude: this file is intentionally sparse at project start.
 Fill in the sections below when asked to update, following the structure provided.
 
 * Current State
-- 2026-12-17 (from a bisos-pip/b session): Stage 7, RevealAudioSpanSlides. [[7.1]] and [[7.2]] are
-  functional specs (the plugin; its LCNT driver), [[7.3]] the plugin, implemented: =revealAudioSpanSlides/=
-  at the top of this repo (=plugin.js= 0.1.0, =README.md=, MIT =LICENSE=, =package.json=, =demo/=, =test/=).
-  =test/run.sh= (headless Chrome, a local server with byte ranges) passes 23 checks; both demos run from
-  =file://=. Not listened to (no sound device here), Firefox not tried, not on npm. [[7.4]], the LCNT
+- 2026-12-17 (from a bisos-pip/b session): Stage 7, the LCNT driver of RevealAudioSpanSlides. The
+  plugin is its own repo, =bisos-web/revealAudioSpanSlides= (0.1.0; its spec, implementation and state are
+  in that repo's AI-WorkPlan.org and AI-DevStatus.org). [[7.2]] is the driver's functional spec; [[7.4]], the LCNT
   driver, implemented (across five repos): the frame dblock's =:audioSpan= (blee/env3), HeVeA's
   =beamer.hva= (bxlcnt/bxtex and its =bxdpt= copy), =revealJsTail.html= (bisos/defaults), and here
   =audioBuild= writing =audioSpans.hva=, =audioReport=, =audioSpanTimeline=, the optional plugin link.
@@ -44,6 +42,10 @@ Fill in the sections below when asked to update, following the structure provide
   (=spanFit=, fit a span's silences to its track after a narration changes); Stage 1 bugs
   [[lcntBuildExtentUnbound]] (=lcntBuild cur= without =-p extent=) and [[albumElRtlQuotes]] (the album
   =.el= generator's unescaped quotes). A full test with listening is to be done on another box.
+- 2026-12-18/19: Mohsen built and listened to yalda on a physical box: it works. Where narration and a span
+  play together the music is too loud; decided that the producer fixes it, not the plugin: [[7.8]]
+  (=audioBuild= writes a mixed copy of each span track, music lowered under each narration, normalized,
+  faded at the span's end; recomputed when narration changes). Open, in order: [[7.7]], [[7.8]].
 - 2026-12-02 (from a bisos-pip/b session, not released): WorkPlan 4.18. =recordFrame <label>= records
   any frame from a silent =rec-<label>.mp3= and opens it in Audacity with its export preset
   (=audacity.cfg=); =recordCmnds= lists those commands with each frame's state; a placeholder is never
@@ -180,8 +182,14 @@ Fill in the sections below when asked to update, following the structure provide
   - RevealAudioSpanSlides (User, 2026-12-17, Stage 7): a second track superimposed on the voice-overs;
     the plugin does not know music from narration (fades, volume, mixing are the track's). Independent
     of LCNT: attributes only, no config object for times, so a timing change means an HTML rebuild.
-    MIT, a separate package kept in this repo for now (=revealAudioSpanSlides/=). Re-sync on every slide
+    MIT, a separate package in its own repo, =bisos-web/revealAudioSpanSlides=. Re-sync on every slide
     change; navigation lands on the slide's start.
+  - The plugin is a pure dispenser (Mohsen, 2026-12-18): it starts, positions and stops a span's track
+    and follows the deck; volume, ducking, mixing and fades are content, made here by the build ([[7.8]]),
+    so the deck, a recorded video and a release sound the same. The one exception, an anti-click ramp
+    when navigation cuts the track, is the plugin's. Recorded outside this import chain: the plugin
+    repo's AI-WorkPlan.org 3.1 and 3.2, and its =doc/revealAsDispenser.md= (with the view of reveal.js
+    itself as a dispenser of slides).
   - Out-of-chain: the clone =bro_lcntBases-rawBisos= and =rePublication/fonts= are not in
     =bxRepos-gitist.pcs=; recorded in the AI-Outputs ledger (=blee-binders/evolution=, committed).
   - Out-of-chain: the font "XB Zar" comes from the clone =/bisos/git/auth/bxRepos/rePublication/fonts=

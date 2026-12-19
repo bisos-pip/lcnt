@@ -58,7 +58,7 @@ def revealMenuLink() -> None:
 
 
 def revealSpanLink() -> None:
-    """reveal.js-audio-span-slides -> the repo's revealAudioSpanSlides/, where the repo is cloned (optional)."""
+    """reveal.js-audio-span-slides -> the bisos-web/revealAudioSpanSlides repo, where it is cloned (optional)."""
     link, target = info.revealSpanLink
     if info.revealSpanLinkOk():
         print(f"{link} -> {target} -- in place")
